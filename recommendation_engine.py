@@ -222,8 +222,10 @@ class TravelRecommendationEngine:
             text_cols = [c for c in ["property_name", "property_type", "hotel_description", "hotel_facilities", "city", "state", "country"] if c in d]
             d["_text"] = d[text_cols].fillna("").astype(str).agg(" ".join, axis=1)
         context = travel_context or {}
-        context_terms = [str(v) for v in context.values() if v]
-        query = " ".join([str(purpose or ""), str(property_type or ""), " ".join(preferences or []), " ".join(context_terms)])
+        # Keep hotel-text relevance separate from broad trip-planning answers.
+        # Words such as "North India", "3-4 days" and "family" are not hotel
+        # description keywords and previously diluted TF-IDF similarity.
+        query = " ".join([str(purpose or ""), str(property_type or ""), " ".join(preferences or [])]).strip()
         d = self._score(d, query, preferences or [], property_type)
         # Prefer a real destination_id, but retain valid city/state rows when source mapping is missing.
         group_cols = [c for c in ["city", "state", "country"] if c in d.columns]
@@ -248,6 +250,16 @@ class TravelRecommendationEngine:
         landscape = norm(context.get("landscape", ""))
         region = norm(context.get("region", ""))
         climate = norm(context.get("climate", ""))
+        purpose_key = norm(purpose or context.get("purpose", ""))
+        companions = norm(context.get("companions", ""))
+        pace = norm(context.get("pace", ""))
+        duration = norm(context.get("duration", ""))
+        travel_month = norm(context.get("travel_month", ""))
+        # Coarse seasonality and trip-length suitability are transparent heuristics,
+        # not live weather forecasts or itinerary-duration calculations.
+        hill_cities = hill_cities | {"nainital", "gangtok", "dharamshala"}
+        short_break_cities = heritage_cities | {"agra", "amritsar", "rishikesh", "haridwar", "jaipur", "mathura", "vrindavan"}
+        extended_trip_cities = hill_cities | beach_cities | {"kerala", "sikkim", "ladakh"}
         for _, row in grouped.iterrows():
             city_key, state_key = norm(row.get("city")), norm(row.get("state"))
             parts = []
@@ -265,6 +277,45 @@ class TravelRecommendationEngine:
                 parts.append(1.0 if city_key in hill_cities or state_key in {"himachal pradesh", "uttarakhand", "sikkim", "jammu and kashmir"} else 0.2)
             elif "warm and sunny" in climate:
                 parts.append(0.9 if city_key in beach_cities or state_key in {"goa", "kerala", "rajasthan"} else 0.5)
+            # Purpose adds a destination-level signal even when the traveller
+            # did not explicitly choose a landscape.
+            if any(x in purpose_key for x in ("beach", "coast", "nightlife")):
+                parts.append(1.0 if city_key in beach_cities or state_key in {"goa", "kerala", "odisha"} else 0.2)
+            elif any(x in purpose_key for x in ("temple", "heritage", "culture", "sightseeing")):
+                parts.append(1.0 if city_key in heritage_cities else 0.45)
+            elif any(x in purpose_key for x in ("adventure", "outdoors", "nature", "mountain")):
+                parts.append(1.0 if city_key in hill_cities or state_key in {"himachal pradesh", "uttarakhand", "sikkim", "ladakh"} else 0.45)
+            elif "romantic" in purpose_key:
+                parts.append(0.85 if city_key in hill_cities or city_key in beach_cities else 0.55)
+            # A slower trip benefits from destinations with a meaningful
+            # stay inventory; fast-paced trips are less restrictive.
+            if "family" in companions:
+                parts.append(0.85 if city_key in heritage_cities or city_key in beach_cities or city_key in hill_cities else 0.55)
+            if "packed" in pace:
+                parts.append(0.8 if city_key in heritage_cities or city_key in beach_cities else 0.6)
+            elif "slow" in pace:
+                parts.append(0.85 if city_key in hill_cities or city_key in beach_cities else 0.6)
+            # Duration is considered only as a broad trip-shape preference.
+            # We do not infer travel times or claim a destination can be "completed" in X days.
+            if duration:
+                if "weekend" in duration or "1 2 nights" in duration:
+                    parts.append(0.9 if city_key in short_break_cities else 0.65)
+                elif "3 4 days" in duration:
+                    parts.append(0.9 if city_key in short_break_cities or city_key in hill_cities or city_key in beach_cities else 0.7)
+                elif any(x in duration for x in ("5 7 days", "8 10 days", "more than 10 days")):
+                    parts.append(0.9 if city_key in extended_trip_cities else 0.65)
+            # Quarter-level season fit is a light prior, because the UI asks for
+            # a quarter rather than exact dates and no live weather feed is connected.
+            if travel_month and travel_month != "dates are flexible":
+                if travel_month == "october december":
+                    season_score = 0.9 if city_key in heritage_cities or city_key in beach_cities else (0.8 if city_key in hill_cities else 0.65)
+                elif travel_month == "january march":
+                    season_score = 0.9 if city_key in heritage_cities or city_key in beach_cities else (0.75 if city_key in hill_cities else 0.65)
+                elif travel_month == "april june":
+                    season_score = 0.95 if city_key in hill_cities else (0.65 if city_key in heritage_cities else 0.7)
+                else:  # July-September: avoid claiming monsoon-safe conditions.
+                    season_score = 0.7 if city_key in hill_cities else 0.6
+                parts.append(season_score)
             context_scores.append(sum(parts) / len(parts) if parts else None)
         grouped["context_match"] = context_scores
         has_context = any(v is not None for v in context_scores)
