@@ -182,7 +182,7 @@ class TravelRecommendationEngine:
         d["score_breakdown"] = breakdowns
         return d.sort_values("recommendation_score", ascending=False)
 
-    def recommend_stays(self, city, property_type=None, preferences=None, purpose=None, attraction=None, radius_km=1, limit=10):
+    def recommend_stays(self, city, property_type=None, preferences=None, purpose=None, attraction=None, radius_km=1, limit=10, travel_context=None):
         d=self.stays[self.stays["city"].map(norm)==norm(city)].copy()
         if d.empty:return []
         effective=list(preferences or [])
@@ -192,7 +192,8 @@ class TravelRecommendationEngine:
             effective=[p for p in effective if norm(p) not in {"beach access","near beach","beachfront"}]
         d=self._dedupe(d)
         target=self._target_place(city,purpose,attraction)
-        query=" ".join([str(purpose or ""),str(attraction or ""),str(property_type or "")," ".join(effective)])
+        context_terms = [str(v) for v in (travel_context or {}).values() if v]
+        query=" ".join([str(purpose or ""),str(attraction or ""),str(property_type or "")," ".join(effective)," ".join(context_terms)])
         d=self._score(d,query,effective,property_type,target,radius_km)
         if target:
             d["distance_km"]=d.apply(lambda r:haversine_km(r.get("latitude"),r.get("longitude"),target.get("latitude"),target.get("longitude")),axis=1)
@@ -206,18 +207,77 @@ class TravelRecommendationEngine:
         d=d.where(pd.notna(d),None)
         return d.to_dict("records")
 
-    def recommend_destinations(self, property_type=None, preferences=None, purpose=None, limit=10):
-        if self.stays.empty:return []
-        d=self._dedupe(self.stays)
-        d["_text"]=d.get("_text","")
-        d=self._score(d," ".join([str(purpose or ""),str(property_type or "")," ".join(preferences or [])]),preferences or [],property_type)
-        grouped=d.groupby("destination_id",dropna=True).agg(match_score=("recommendation_score","mean"),matching_stays=("property_name","nunique"),score_coverage=("score_coverage","mean")).reset_index()
-        out=grouped.merge(self.destinations,on="destination_id",how="left").sort_values("match_score",ascending=False).head(limit)
-        return out.where(pd.notna(out),None).to_dict("records")
+    def recommend_destinations(self, property_type=None, preferences=None, purpose=None, limit=10, travel_context=None):
+        """Rank destinations from available stay evidence plus the traveller's context."""
+        if self.stays.empty:
+            return []
+        d = self._dedupe(self.stays)
+        # Unmapped source rows can be individual properties in small localities, not
+        # reliable destination recommendations. Exclude them from destination discovery.
+        if "destination_id" in d.columns:
+            d = d[d["destination_id"].notna()].copy()
+        if d.empty:
+            return []
+        if "_text" not in d:
+            text_cols = [c for c in ["property_name", "property_type", "hotel_description", "hotel_facilities", "city", "state", "country"] if c in d]
+            d["_text"] = d[text_cols].fillna("").astype(str).agg(" ".join, axis=1)
+        context = travel_context or {}
+        context_terms = [str(v) for v in context.values() if v]
+        query = " ".join([str(purpose or ""), str(property_type or ""), " ".join(preferences or []), " ".join(context_terms)])
+        d = self._score(d, query, preferences or [], property_type)
+        # Prefer a real destination_id, but retain valid city/state rows when source mapping is missing.
+        group_cols = [c for c in ["city", "state", "country"] if c in d.columns]
+        grouped = d.groupby(group_cols, dropna=False).agg(
+            match_score=("recommendation_score", "mean"),
+            matching_stays=("property_name", "nunique"),
+            score_coverage=("score_coverage", "mean")
+        ).reset_index()
+        grouped["city"] = grouped.get("city", pd.Series(index=grouped.index, dtype=object)).fillna("")
+        grouped = grouped[grouped["city"].astype(str).str.strip() != ""].copy()
+        # Lightweight geographic/context reranking makes the two discovery modes useful
+        # even before Roamly has enough user-feedback data to train a learned ranker.
+        context_scores = []
+        north = {"himachal pradesh", "uttarakhand", "jammu and kashmir", "ladakh", "punjab", "haryana", "delhi", "uttar pradesh"}
+        south = {"tamil nadu", "kerala", "karnataka", "andhra pradesh", "telangana"}
+        west = {"goa", "maharashtra", "gujarat", "rajasthan"}
+        east = {"west bengal", "odisha", "bihar", "jharkhand", "assam", "meghalaya", "sikkim", "arunachal pradesh", "nagaland", "manipur", "mizoram", "tripura"}
+        region_states = {"north india": north, "south india": south, "west india": west, "east and northeast india": east}
+        hill_cities = {"manali", "shimla", "ooty", "mussoorie", "srinagar", "darjeeling", "munnar", "gangtok", "nainital", "dharamshala"}
+        beach_cities = {"goa", "puri", "varkala", "kovalam", "gokarna", "alleppey", "pondicherry", "digha"}
+        heritage_cities = {"ujjain", "varanasi", "jaipur", "agra", "ayodhya", "mathura", "vrindavan", "amritsar", "khajuraho"}
+        landscape = norm(context.get("landscape", ""))
+        region = norm(context.get("region", ""))
+        climate = norm(context.get("climate", ""))
+        for _, row in grouped.iterrows():
+            city_key, state_key = norm(row.get("city")), norm(row.get("state"))
+            parts = []
+            if region in region_states:
+                parts.append(1.0 if state_key in region_states[region] else 0.0)
+            if "mountain" in landscape or "hill station" in landscape:
+                parts.append(1.0 if city_key in hill_cities or state_key in {"himachal pradesh", "uttarakhand", "sikkim", "jammu and kashmir", "ladakh"} else 0.15)
+            elif "beach" in landscape or "coastline" in landscape:
+                parts.append(1.0 if city_key in beach_cities or state_key in {"goa", "kerala", "odisha"} else 0.15)
+            elif "historic" in landscape or "temple" in landscape:
+                parts.append(1.0 if city_key in heritage_cities else 0.35)
+            elif "forest" in landscape or "lake" in landscape or "greenery" in landscape:
+                parts.append(0.85 if city_key in hill_cities else 0.45)
+            if "cool weather" in climate:
+                parts.append(1.0 if city_key in hill_cities or state_key in {"himachal pradesh", "uttarakhand", "sikkim", "jammu and kashmir"} else 0.2)
+            elif "warm and sunny" in climate:
+                parts.append(0.9 if city_key in beach_cities or state_key in {"goa", "kerala", "rajasthan"} else 0.5)
+            context_scores.append(sum(parts) / len(parts) if parts else None)
+        grouped["context_match"] = context_scores
+        has_context = any(v is not None for v in context_scores)
+        if has_context:
+            grouped["base_match_score"] = grouped["match_score"]
+            grouped["match_score"] = grouped.apply(lambda r: 0.75 * float(r["match_score"]) + 0.25 * (float(r["context_match"]) if pd.notna(r["context_match"]) else 0.5), axis=1)
+        out = grouped.sort_values(["match_score", "matching_stays"], ascending=[False, False]).head(limit)
+        return out.where(pd.notna(out), None).to_dict("records")
 
-    def recommend_complete_trip(self, property_type=None, preferences=None, purpose=None, limit=5):
-        destinations=self.recommend_destinations(property_type,preferences,purpose,limit); results=[]
+    def recommend_complete_trip(self, property_type=None, preferences=None, purpose=None, limit=5, travel_context=None):
+        destinations = self.recommend_destinations(property_type, preferences, purpose, limit, travel_context)
+        results = []
         for dest in destinations:
-            stays=self.recommend_stays(dest.get("city"),property_type,preferences,purpose=purpose,limit=3)
-            results.append({"destination":dest,"recommended_stays":stays})
+            stays = self.recommend_stays(dest.get("city"), property_type, preferences, purpose=purpose, limit=3, travel_context=travel_context)
+            results.append({"destination": dest, "recommended_stays": stays})
         return results

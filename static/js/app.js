@@ -1,4 +1,4 @@
-const state={mode:"destination_to_stay",selectedCity:null,timer:null,questionAnswers:{},map:null};
+const state={mode:"destination_to_stay",selectedCity:null,timer:null,placeTimer:null,questionAnswers:{},map:null};
 const $=id=>document.getElementById(id),modeCards=document.querySelectorAll(".mode-card"),cityInput=$("city-input"),destinationField=$("destination-field"),suggestions=$("destination-suggestions"),form=$("recommend-form"),submitButton=$("submit-button"),errorBox=$("form-error"),resultsSection=$("results-section"),resultsContainer=$("results-container");
 const modeTitles={destination_to_stay:"First, choose your destination",stay_to_destination:"What kind of stay are you imagining?",complete_trip:"Let's find your next getaway"};
 modeCards.forEach(card=>card.addEventListener("click",()=>{modeCards.forEach(x=>{x.classList.remove("active");x.setAttribute("aria-selected","false")});card.classList.add("active");card.setAttribute("aria-selected","true");state.mode=card.dataset.mode;$('form-title').textContent=modeTitles[state.mode];destinationField.classList.toggle("hidden",state.mode!=="destination_to_stay");cityInput.required=state.mode==="destination_to_stay";loadQuestions();clearError()}));
@@ -27,8 +27,56 @@ function adaptPreferences(city){
    const i=document.createElement('i'); l.append(input,i,document.createTextNode(label)); grid.appendChild(l);
  });
 }
-async function loadQuestions(){const city=state.selectedCity||cityInput.value.trim();adaptPreferences(city);if(!city||state.mode==="stay_to_destination"){$('followups').classList.add('hidden');return}try{const r=await fetch(`/api/questions?city=${encodeURIComponent(city)}&mode=${state.mode}&purpose=${encodeURIComponent(state.questionAnswers.purpose||'')}`),data=await r.json();renderQuestions(data)}catch(e){$('followups').classList.add('hidden')}}
-function renderQuestions(data){const wrap=$('followup-fields');wrap.innerHTML='';(data.questions||[]).forEach(q=>{const field=document.createElement('div');field.className='followup-field';const label=document.createElement('label');label.textContent=q.label;label.htmlFor=`q-${q.id}`;let input;if(q.type==='select'){input=document.createElement('select');const blank=document.createElement('option');blank.value='';blank.textContent='Choose an option';input.appendChild(blank);q.options.forEach(opt=>{const o=document.createElement('option');if(typeof opt==='string'){o.value=opt;o.textContent=opt}else{o.value=opt.value;o.textContent=opt.label}input.appendChild(o)});if(q.default!==undefined)input.value=q.default}else{input=document.createElement('input');input.type='text';input.placeholder=q.placeholder||''}input.id=`q-${q.id}`;input.value=state.questionAnswers[q.id]??input.value;input.addEventListener('change',()=>{state.questionAnswers[q.id]=input.value;if(q.id==='purpose'){state.questionAnswers.attraction='';loadQuestions()}});field.append(label,input);wrap.appendChild(field)});$('context-note').textContent=data.context||'';$('followups').classList.toggle('hidden',!(data.questions||[]).length)}
+async function loadQuestions(){
+ const city=state.selectedCity||cityInput.value.trim();
+ if(state.mode==='destination_to_stay') adaptPreferences(city);
+ if(state.mode==='destination_to_stay'&&!city){$('followups').classList.add('hidden');return}
+ try{
+  const url=`/api/questions?city=${encodeURIComponent(city)}&mode=${state.mode}&purpose=${encodeURIComponent(state.questionAnswers.purpose||'')}`;
+  const r=await fetch(url);if(!r.ok)throw Error(`Questions request failed (${r.status})`);
+  renderQuestions(await r.json());
+ }catch(e){$('followups').classList.add('hidden');showError('Could not load trip questions. Please try again.')}
+}
+function renderQuestions(data){
+ const wrap=$('followup-fields');wrap.innerHTML='';
+ (data.questions||[]).forEach(q=>{
+  const field=document.createElement('div');field.className='followup-field';
+  const label=document.createElement('label');label.textContent=q.label;label.htmlFor=`q-${q.id}`;field.append(label);
+  let input;
+  if(q.type==='select'){
+   input=document.createElement('select');const blank=document.createElement('option');blank.value='';blank.textContent='Choose an option';input.appendChild(blank);
+   (q.options||[]).forEach(opt=>{const o=document.createElement('option');if(typeof opt==='string'){o.value=opt;o.textContent=opt}else{o.value=opt.value;o.textContent=opt.label}input.appendChild(o)});
+   if(q.default!==undefined&&!state.questionAnswers[q.id]){input.value=q.default;state.questionAnswers[q.id]=q.default;}
+  }else{
+   input=document.createElement('input');input.type='text';input.placeholder=q.placeholder|| (q.id==='attraction'?'Start typing a temple, beach, viewpoint or area…':'Type your answer');
+  }
+  input.id=`q-${q.id}`;input.value=state.questionAnswers[q.id]??input.value;
+  input.addEventListener(q.type==='select'?'change':'input',()=>{
+   state.questionAnswers[q.id]=input.value;
+   if(q.id==='purpose'){state.questionAnswers.attraction='';loadQuestions();}
+   if(q.id==='attraction') loadPlaceSuggestions(input,field);
+  });
+  field.appendChild(input);wrap.appendChild(field);
+  if(q.id==='attraction'&&q.type!=='select'){
+   const list=document.createElement('div');list.className='suggestions place-suggestions hidden';list.id='attraction-suggestions';field.appendChild(list);
+   if(input.value) loadPlaceSuggestions(input,field);
+  }
+ });
+ $('context-note').textContent=data.context||'';$('followups').classList.toggle('hidden',!(data.questions||[]).length);
+}
+async function loadPlaceSuggestions(input,field){
+ const city=state.selectedCity||cityInput.value.trim(),q=input.value.trim(),list=field.querySelector('.place-suggestions');
+ if(!list||!city||q.length<2){if(list)list.classList.add('hidden');return}
+ clearTimeout(state.placeTimer);
+ state.placeTimer=setTimeout(async()=>{
+  try{
+   const r=await fetch(`/api/places/search?city=${encodeURIComponent(city)}&q=${encodeURIComponent(q)}`);if(!r.ok)throw Error();const items=await r.json();list.innerHTML='';
+   if(!items.length){list.innerHTML='<div class="suggestion-item">No mapped match yet. Try another spelling or refresh OpenStreetMap data.</div>';}
+   else items.forEach(place=>{const b=document.createElement('button');b.type='button';b.className='suggestion-item';b.innerHTML=`<strong>${esc(place.name)}</strong><small>${esc(place.category||'Nearby place')}</small>`;b.addEventListener('click',()=>{input.value=place.name;state.questionAnswers.attraction=place.name;list.classList.add('hidden')});list.appendChild(b)});
+   list.classList.remove('hidden');
+  }catch(e){list.innerHTML='<div class="suggestion-item">Could not load nearby places.</div>';list.classList.remove('hidden')}
+ },180);
+}
 async function loadQuestionsForPurpose(){await loadQuestions()}
 form.addEventListener("submit",async e=>{e.preventDefault();clearError();const preferences=[...document.querySelectorAll(".pref-grid input:checked")].map(x=>x.value);const payload={mode:state.mode,city:state.mode==='destination_to_stay'?(state.selectedCity||cityInput.value.trim()):null,property_type:$('property-type').value||null,preferences,...state.questionAnswers};if(state.mode==='destination_to_stay'&&!payload.city){showError('Please choose a destination before searching.');cityInput.focus();return}submitButton.disabled=true;submitButton.querySelector('span').textContent='Finding your matches...';try{const r=await fetch('/api/recommend',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const data=await r.json();if(!r.ok||data.status!=='success')throw Error(data.message||'Could not generate recommendations.');renderResults(data);resultsSection.classList.remove('hidden');resultsSection.scrollIntoView({behavior:'smooth'})}catch(err){showError(err.message)}finally{submitButton.disabled=false;submitButton.querySelector('span').textContent='Find my recommendations'}});
 $('edit-search').addEventListener('click',()=>$('planner').scrollIntoView({behavior:'smooth'}));
@@ -42,7 +90,7 @@ function stayCard(s){
  const url=isOsm?safeUrl(s.pageurl):`https://www.booking.com/searchresults.html?ss=${encodeURIComponent((s.property_name||'')+' '+(s.city||''))}`;
  const hasActualImage=validImageUrl(s.image_url),visualUrl=hasActualImage?s.image_url:(s._fallback_image||imageForStay(s));
  const breakdown=s.score_breakdown||{},coverage=num(s.score_coverage);
- card.innerHTML=`<div class="card-visual" role="img" aria-label="${hasActualImage?'Property image':'AI-generated illustrative accommodation image'}" style="background-image:url('${attr(visualUrl)}')"><span class="visual-tag">${esc(s.property_type||'Stay')}</span><span class="image-source-tag">${hasActualImage?'Property photo':'AI illustration'}</span></div><div class="card-body"><div class="card-location">${esc(location||'Destination stay')}</div><h3>${esc(s.property_name||'Accommodation')}</h3><p class="card-description">${esc(truncate(s.hotel_description||s.address||'Explore this accommodation option.',125))}</p><div class="card-meta">${rating!==null?`<span class="meta-pill">★ ${rating.toFixed(1)} / 10 rating</span>`:''}${stars!==null?`<span class="meta-pill">${stars} star property</span>`:''}${distance!==null?`<span class="meta-pill">${distance.toFixed(2)} km from selected place</span>`:''}${fac.slice(0,3).map(x=>`<span class="meta-pill">${esc(x)}</span>`).join('')}</div><div class="card-bottom"><div class="score-wrap"><span class="score">${score!==null?`Match ${(score*100).toFixed(0)}%`:'Recommended match'}</span><button type="button" class="score-info" aria-label="How this match score was calculated" title="How this score is calculated">i</button>${coverage!==null?`<small class="score-coverage">Data coverage ${(coverage*100).toFixed(0)}%</small>`:''}</div>${url?`<a class="card-link" href="${attr(url)}" target="_blank" rel="noopener noreferrer">${isOsm?'View on OpenStreetMap':'Search this hotel on Booking.com'} ↗</a>`:'<span class="card-link">Explore stay</span>'}</div></div>`;
+ card.innerHTML=`<div class="card-visual" role="img" aria-label="${hasActualImage?'Property image':'AI-generated illustrative accommodation image'}" style="background-image:url('${attr(visualUrl)}')"><span class="visual-tag">${esc(formatPropertyType(s.property_type))}</span><span class="image-source-tag">${hasActualImage?'Property photo':'AI illustration'}</span></div><div class="card-body"><div class="card-location">${esc(location||'Destination stay')}</div><h3>${esc(s.property_name||'Accommodation')}</h3><p class="card-description">${esc(truncate(s.hotel_description||s.address||'Explore this accommodation option.',125))}</p><div class="card-meta">${rating!==null?`<span class="meta-pill">★ ${rating.toFixed(1)} / 10 rating</span>`:''}${stars!==null?`<span class="meta-pill">${stars} star property</span>`:''}${distance!==null?`<span class="meta-pill">${distance.toFixed(2)} km from selected place</span>`:''}${fac.slice(0,3).map(x=>`<span class="meta-pill">${esc(x)}</span>`).join('')}</div><div class="card-bottom"><div class="score-wrap"><span class="score">${score!==null?`Match ${(score*100).toFixed(0)}%`:'Recommended match'}</span><button type="button" class="score-info" aria-label="How this match score was calculated" title="How this score is calculated">i</button>${coverage!==null?`<small class="score-coverage">Data coverage ${(coverage*100).toFixed(0)}%</small>`:''}</div>${url?`<a class="card-link" href="${attr(url)}" target="_blank" rel="noopener noreferrer">${isOsm?'View on OpenStreetMap':'Search this hotel on Booking.com'} ↗</a>`:'<span class="card-link">Explore stay</span>'}</div></div>`;
  const info=card.querySelector('.score-info');info.addEventListener('click',()=>showScoreExplanation(s,breakdown));
  return card;
 }
@@ -84,4 +132,5 @@ function imageForDestination(city){return cityImagePool(city)[0]}
 
 function renderMap(stays,target){const valid=stays.filter(s=>num(s.latitude)!==null&&num(s.longitude)!==null);if(!valid.length){hideMap();return}$('map-wrap').classList.remove('hidden');if(!window.L)return;if(state.map){state.map.remove();state.map=null}state.map=L.map('results-map');L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(state.map);const pts=[];valid.forEach(s=>{const p=[Number(s.latitude),Number(s.longitude)];pts.push(p);L.marker(p).addTo(state.map).bindPopup(`<strong>${esc(s.property_name)}</strong><br>${esc(s.distance_km!=null?Number(s.distance_km).toFixed(2)+' km from selected place':s.city)}`)});if(target&&num(target.latitude)!==null&&num(target.longitude)!==null){const p=[Number(target.latitude),Number(target.longitude)];pts.push(p);L.marker(p,{title:target.name}).addTo(state.map).bindPopup(`<strong>${esc(target.name)}</strong><br>Selected nearby place`)}state.map.fitBounds(pts,{padding:[25,25],maxZoom:14})}
 function hideMap(){ $('map-wrap').classList.add('hidden');if(state.map){state.map.remove();state.map=null}}
+function formatPropertyType(value){const raw=String(value??'').trim();if(!raw||/^\d+$/.test(raw))return 'Accommodation';const key=raw.toLowerCase().replace(/[ _-]+/g,' ');const labels={'guest house':'Guest House','bed and breakfast':'Bed & Breakfast','holiday home':'Holiday Home','camping':'Camping'};return labels[key]||raw.replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase())}
 function num(v){if(v===null||v===undefined||v==='')return null;const n=Number(v);return Number.isFinite(n)?n:null}function titleCase(s){return String(s).replace(/\b\w/g,c=>c.toUpperCase())}function truncate(s,n){s=String(s);return s.length>n?s.slice(0,n).trim()+'…':s}function safeUrl(v){try{const u=new URL(v);return ['http:','https:'].includes(u.protocol)?u.href:''}catch{return ''}}function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function attr(s){return esc(s)}function showError(s){errorBox.textContent=s;errorBox.classList.remove('hidden')}function clearError(){errorBox.textContent='';errorBox.classList.add('hidden')}
