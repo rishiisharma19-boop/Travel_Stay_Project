@@ -1,3 +1,30 @@
+// Theme preference: remember the visitor's choice between sessions.
+(function initTheme(){
+  const root=document.documentElement;
+  const button=document.getElementById('theme-toggle');
+  const meta=document.getElementById('theme-color-meta');
+  const stored=(()=>{try{return localStorage.getItem('roamly-theme')}catch(_){return null}})();
+  const preferred=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
+  function apply(theme){
+    root.dataset.theme=theme;
+    root.style.colorScheme=theme;
+    if(meta)meta.setAttribute('content',theme==='dark'?'#101923':'#f7f9fc');
+    if(button){
+      const dark=theme==='dark';
+      button.setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode');
+      button.setAttribute('aria-pressed',String(dark));
+      button.title=dark?'Switch to light mode':'Switch to dark mode';
+      button.innerHTML=`<span class="theme-icon" aria-hidden="true">${dark?'☀':'☾'}</span><span class="theme-label">${dark?'Light mode':'Dark mode'}</span>`;
+    }
+  }
+  apply(stored==='dark'||stored==='light'?stored:preferred);
+  button?.addEventListener('click',()=>{
+    const next=root.dataset.theme==='dark'?'light':'dark';
+    apply(next);
+    try{localStorage.setItem('roamly-theme',next)}catch(_){}
+  });
+})();
+
 const state={mode:"destination_to_stay",selectedCity:null,timer:null,placeTimer:null,questionAnswers:{},map:null,questionRequest:0};
 const $=id=>document.getElementById(id),modeCards=document.querySelectorAll(".mode-card"),cityInput=$("city-input"),destinationField=$("destination-field"),suggestions=$("destination-suggestions"),form=$("recommend-form"),submitButton=$("submit-button"),errorBox=$("form-error"),resultsSection=$("results-section"),resultsContainer=$("results-container");
 const modeTitles={destination_to_stay:"First, choose your destination",stay_to_destination:"What kind of stay are you imagining?",complete_trip:"Let's find your next getaway"};
@@ -96,6 +123,7 @@ form.addEventListener("submit",async e=>{
  const preferences=[...document.querySelectorAll(".pref-grid input:checked")].map(x=>x.value);
  const payload={mode:state.mode,city:state.mode==='destination_to_stay'?(state.selectedCity||cityInput.value.trim()):null,property_type:$('property-type').value||null,preferences,...state.questionAnswers};
  if(state.mode==='destination_to_stay'&&!payload.city){showError('Please choose a destination before searching.');cityInput.focus();return}
+ if(state.mode==='destination_to_stay'&&(!state.selectedCity||state.selectedCity.trim().toLowerCase()!==payload.city.trim().toLowerCase())){showError('Please select a destination from the suggestions so we can match the correct location.');cityInput.focus();return}
  const requiredByMode={stay_to_destination:['purpose','landscape','region'],complete_trip:['purpose','companions','duration','travel_month','landscape','region','pace']};
  const missing=(requiredByMode[state.mode]||[]).filter(k=>!String(payload[k]??'').trim());
  if(missing.length){const labels={purpose:'trip purpose',companions:'travellers',duration:'trip duration',travel_month:'travel month',landscape:'destination type',region:'region',pace:'travel pace'};showError(`Please answer: ${missing.map(k=>labels[k]||k).join(', ')}.`);const first=document.getElementById(`q-${missing[0]}`);if(first)first.focus();return}
@@ -179,5 +207,5 @@ function imageForDestination(city){return cityImagePool(city)[0]}
 
 function renderMap(stays,target){const valid=stays.filter(s=>num(s.latitude)!==null&&num(s.longitude)!==null);if(!valid.length){hideMap();return}$('map-wrap').classList.remove('hidden');if(!window.L)return;if(state.map){state.map.remove();state.map=null}state.map=L.map('results-map');L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(state.map);const pts=[];valid.forEach(s=>{const p=[Number(s.latitude),Number(s.longitude)];pts.push(p);L.marker(p).addTo(state.map).bindPopup(`<strong>${esc(s.property_name)}</strong><br>${esc(s.distance_km!=null?Number(s.distance_km).toFixed(2)+' km from selected place':s.city)}`)});if(target&&num(target.latitude)!==null&&num(target.longitude)!==null){const p=[Number(target.latitude),Number(target.longitude)];pts.push(p);L.marker(p,{title:target.name}).addTo(state.map).bindPopup(`<strong>${esc(target.name)}</strong><br>Selected nearby place`)}state.map.fitBounds(pts,{padding:[25,25],maxZoom:14})}
 function hideMap(){ $('map-wrap').classList.add('hidden');if(state.map){state.map.remove();state.map=null}}
-function formatPropertyType(value){const raw=String(value??'').trim();if(!raw||/^\d+$/.test(raw))return 'Accommodation';const key=raw.toLowerCase().replace(/[ _-]+/g,' ');const labels={'guest house':'Guest House','bed and breakfast':'Bed & Breakfast','holiday home':'Holiday Home','camping':'Camping'};return labels[key]||raw.replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase())}
+function formatPropertyType(value){const raw=String(value??'').trim();if(!raw)return 'Accommodation';if(/^\d+$/.test(raw))return `Property type #${raw}`;const key=raw.toLowerCase().replace(/[ _-]+/g,' ');const labels={'guest house':'Guest House','bed and breakfast':'Bed & Breakfast','holiday home':'Holiday Home','camping':'Camping'};return labels[key]||raw.replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase())}
 function num(v){if(v===null||v===undefined||v==='')return null;const n=Number(v);return Number.isFinite(n)?n:null}function titleCase(s){return String(s).replace(/\b\w/g,c=>c.toUpperCase())}function truncate(s,n){s=String(s);return s.length>n?s.slice(0,n).trim()+'…':s}function safeUrl(v){try{const u=new URL(v);return ['http:','https:'].includes(u.protocol)?u.href:''}catch{return ''}}function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function attr(s){return esc(s)}function showError(s){errorBox.textContent=s;errorBox.classList.remove('hidden')}function clearError(){errorBox.textContent='';errorBox.classList.add('hidden')}

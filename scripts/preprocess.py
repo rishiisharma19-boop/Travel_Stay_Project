@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+import hashlib
 import unicodedata
 from pathlib import Path
 
@@ -22,7 +23,7 @@ RAW = ROOT / "data" / "raw"
 OUT = ROOT / "data" / "processed"
 CSV_PATH = RAW / "booking_com-travel_sample.csv"
 CITIES_PATH = RAW / "cities.json"
-DB_PATH = ROOT / "travel_stay.db"
+DB_PATH = ROOT / "travel_stay_preprocessed.db"  # Safe output; never overwrite the live app database.
 
 # Explicit, reviewable aliases only. Extend this dictionary after validating
 # the source records. Keys and values are normalized by normalize_city().
@@ -91,19 +92,20 @@ def main() -> None:
 
     # Canonical lookup supports city + state where possible. City-only lookup
     # is accepted only when it resolves to exactly one canonical city.
-    by_city_state: dict[tuple[str, str], dict] = {}
+    cities = cities.drop_duplicates(subset=["city_normalized", "state_normalized"], keep="first").copy()
+    by_city_state: dict[tuple[str, str], list[dict]] = {}
     by_city: dict[str, list[dict]] = {}
     for row in cities.to_dict("records"):
-        by_city_state[(row["city_normalized"], row["state_normalized"])] = row
+        by_city_state.setdefault((row["city_normalized"], row["state_normalized"]), []).append(row)
         by_city.setdefault(row["city_normalized"], []).append(row)
 
     for alias, canonical in ALIASES.items():
         alias_key, canonical_key = normalize_city(alias), normalize_city(canonical)
         if canonical_key in by_city:
             by_city[alias_key] = by_city[canonical_key]
-            for state_key, row in list(by_city_state.items()):
+            for state_key, rows in list(by_city_state.items()):
                 if state_key[0] == canonical_key:
-                    by_city_state[(alias_key, state_key[1])] = row
+                    by_city_state[(alias_key, state_key[1])] = rows
 
     # Standardized, deliberately compact stay table. Original source columns
     # remain available in the raw CSV and are not overwritten.
@@ -129,8 +131,11 @@ def main() -> None:
         city_key, state_key = row["city_normalized"], row["state_normalized"]
         if not city_key:
             return None, "missing_city"
-        if state_key and (city_key, state_key) in by_city_state:
-            return by_city_state[(city_key, state_key)]["id"], "exact_city_state_or_alias"
+        exact = by_city_state.get((city_key, state_key), []) if state_key else []
+        if len(exact) == 1:
+            return exact[0]["id"], "exact_city_state_or_alias"
+        if len(exact) > 1:
+            return None, "ambiguous_city_state_required"
         candidates = by_city.get(city_key, [])
         if len(candidates) == 1:
             return candidates[0]["id"], "unique_city_or_alias"
@@ -142,6 +147,26 @@ def main() -> None:
     stays["destination_id"] = resolved[0]
     stays["mapping_status"] = resolved[1]
     stays["country"] = stays["country"].fillna("India")
+
+    # Create a deterministic destination for every explicit city + state not in
+    # the reference list. This is source-backed locality creation, not fuzzy matching.
+    destination_lookup = {}
+    for row in cities.to_dict("records"):
+        destination_lookup[(normalize_city(row["name"]), normalize_city(row["state"]), "india")] = str(row["id"])
+    generated_destinations = {}
+    for idx, row in stays[stays["destination_id"].isna() & stays["state"].notna()].iterrows():
+        city_name, state_name = str(row["city"]), str(row["state"])
+        key = (normalize_city(city_name), normalize_city(state_name), normalize_city(row["country"]))
+        did = destination_lookup.get(key)
+        if not did:
+            did = "dest_" + hashlib.sha1("|".join(key).encode()).hexdigest()[:16]
+            destination_lookup[key] = did
+            generated_destinations[key] = {
+                "destination_id": did, "city": city_name, "state": state_name,
+                "country": str(row["country"] or "India")
+            }
+        stays.at[idx, "destination_id"] = did
+        stays.at[idx, "mapping_status"] = "generated_city_state"
 
     # Keep unresolved city rows for audit, but remove records without a usable
     # property name or city from the recommendation-ready output.
@@ -179,6 +204,11 @@ def main() -> None:
         columns={"id": "destination_id", "name": "city"}
     )
     destination_output["country"] = "India"
+    if generated_destinations:
+        destination_output = pd.concat(
+            [destination_output, pd.DataFrame(list(generated_destinations.values()))],
+            ignore_index=True
+        )
     destination_output.to_csv(OUT / "destinations.csv", index=False)
 
     unmatched = stays[stays["destination_id"].isna()].copy()
@@ -188,8 +218,8 @@ def main() -> None:
         OUT / "unmatched_cities.csv", index=False
     )
 
-    # SQLite MVP schema. destination_id is nullable for unresolved locations;
-    # those rows remain available for later manual mapping.
+    # Build a separate preprocessed DB. Never drop tables in the live app DB.
+    # Unresolved rows remain available for later manual mapping.
     with sqlite3.connect(DB_PATH) as conn:
         conn.execute("PRAGMA foreign_keys = ON")
         conn.executescript("""
@@ -271,7 +301,7 @@ def main() -> None:
     }
     (OUT / "preprocessing_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))
-    print(f"\nSQLite database created: {DB_PATH}")
+    print(f"\nSafe preprocessed SQLite database created: {DB_PATH}")
     print(f"Cleaned CSV created: {OUT / 'stays_cleaned.csv'}")
 
 

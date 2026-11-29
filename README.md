@@ -1,65 +1,78 @@
-# Roamly | Final v7 package
+# Roamly V8 Complete Upgrade (from V7)
 
-Roamly is a Flask + SQLite travel and accommodation recommendation assistant. This package consolidates the v7 planning modes, adaptive questions, destination/attraction suggestions, weighted fit explanations, semantic matching support, map integration, contextual fallback images and results refinement panel.
+This is the **complete Roamly project**, not a small patch. It consolidates the V7 project with the data/database repair, recommendation-engine performance and scoring updates, safer CSV importer, OpenStreetMap service fixes, and the refreshed responsive frontend with light/dark mode.
 
-## Before installing
+## What is included
 
-1. Stop the running Flask server with `Ctrl+C`.
-2. Make a backup copy of your current `travel_stay.db` and project folder.
-3. Extract this ZIP into `C:\Users\pawan\Desktop\travel_stay_assistant` and allow the included code/assets to replace earlier versions.
-4. **Keep your existing `.venv`, `travel_stay.db`, original datasets and any local CSV files.** The database is deliberately not included in this ZIP.
+- Complete Flask application and Windows launcher (`START_ROAMLY.bat`).
+- Repaired SQLite database (`travel_stay.db`) with the existing stay catalogue, expanded destination mappings, and the `places` / `stay_place_distances` tables.
+- Optimised recommendation engine with explainable weighted fit scoring, missing-data-aware score normalisation, cached TF-IDF features, and shared scoring work across trip modes.
+- Safer incremental CSV importer and database repair utility.
+- OpenStreetMap import service and its cache directory.
+- Updated frontend: adaptive questions, destination suggestions, results and refinement UI, map support, responsive layout, visual polish, and persistent light/dark theme toggle.
+- Raw and processed datasets needed by the project.
 
-## Start Roamly (Windows PowerShell)
+## Install from V7
+
+**Recommended: keep your V7 folder as a backup and extract this ZIP into a new folder.** This is a full project package, so you do not need to apply any earlier V2-V7 upgrade ZIPs or copy files individually.
+
+1. Stop the currently running Roamly server (`Ctrl+C`).
+2. Keep your existing V7 folder unchanged as a rollback copy.
+3. Create a new folder, for example `Roamly_V8`, and extract the entire ZIP into it. The `app.py`, `travel_stay.db`, `templates`, `static`, `services`, `scripts`, and `data` items should be directly inside this folder, not inside an extra nested folder.
+4. On Windows, double-click `START_ROAMLY.bat`.
+5. The launcher creates `.venv` if needed, installs `requirements.txt`, and starts Flask.
+6. Open `http://127.0.0.1:5000` in your browser.
+
+Alternatively, from PowerShell in the extracted project folder:
 
 ```powershell
-cd C:\Users\pawan\Desktop\travel_stay_assistant
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe app.py
 ```
 
-Open `http://127.0.0.1:5000` and hard-refresh with `Ctrl+F5`.
+Then visit `http://127.0.0.1:5000`.
 
-You can also double-click `START_ROAMLY.bat` from the project folder after dependencies are installed.
+## Database status
 
-## Optional semantic model
+The included database has been integrity-checked. It contains 5,392 stay records, 1,601 destination records, 12 curated place records, and the `stay_place_distances` table. 5,369 stays are linked to a destination; 23 remain unmapped because the source data does not provide enough safe location information to assign them reliably. The repair script is included at `scripts/repair_database.py` for maintenance, but **do not run it as part of normal startup**. The supplied database is already repaired.
 
-The base system uses TF-IDF + cosine similarity and remains usable without an internet connection. To enable the optional Sentence Transformers model:
+## Adding more stays
+
+Place a CSV such as `data/raw/new_stays.csv` in the project. Minimum columns: `property_name,city`. Recommended columns:
+
+`property_name,city,state,country,property_type,hotel_stars,review_rating,review_count,hotel_description,hotel_facilities,latitude,longitude,address,pageurl,image_url`
+
+Run:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/import_stays.py data/raw/new_stays.csv
+```
+
+The importer matches using normalized location fields, only uses city-only matching when the match is unique, avoids duplicate properties, and leaves uncertain location mappings unresolved rather than guessing. Restart Flask after importing so the in-memory recommendation features reload.
+
+Do not rerun preprocessing just to add properties. The preprocessing script rebuilds the database from the original source dataset. Use the incremental importer above for additions.
+
+## Optional semantic matching
+
+The default TF-IDF recommendation path works without the optional semantic model. To enable semantic matching, run:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-ml.txt
 ```
 
-The first model load downloads `sentence-transformers/all-MiniLM-L6-v2` and may take a while. If the package/model is unavailable, the engine falls back to TF-IDF. No API key is required.
+The first semantic-model use downloads `sentence-transformers/all-MiniLM-L6-v2` and requires an internet connection. If the package or model is unavailable, the app falls back to TF-IDF.
 
-## What's included
+## Important data limitations
 
-- Three planning modes: destination-to-stay, stay-to-destination and complete-trip planning.
-- Contextual follow-up questions and attraction autocomplete from the local places table.
-- Weighted hotel fit score with missing-data adjustment and a clickable score breakdown.
-- Destination and complete-trip fit explanations.
-- Duration, travel-period, landscape, region, purpose, companion and pace context signals. These are broad heuristics, not weather or feasibility forecasts.
-- OSM POI/accommodation import service and CSV stay importer.
-- Leaflet map with OpenStreetMap attribution.
-- Distinct destination-contextual AI-generated fallback image assignments when verified property images are unavailable.
-- Results refinement section below recommendations; page scrolling remains enabled.
+- The Booking.com sample is historical (crawl date 2016), not current inventory.
+- The source does not contain reliable nightly prices. Roamly does not promise live prices or room availability and does not complete bookings.
+- OpenStreetMap coverage is community-maintained and may be incomplete. OSM imports require an internet connection and user-triggered requests.
+- Distances used for proximity scoring are straight-line distances, not road or walking routes.
+- Some source property types are coded values, so property-type matching is a soft ranking preference rather than a guaranteed strict filter.
+- Fallback accommodation artwork is illustrative, not a photograph of the named property. A verified property `image_url` takes priority when available.
 
-## Data and limitations
+## Theme and interface
 
-- Existing source accommodation data may be historical. Do not interpret it as live prices, availability or current reviews.
-- OpenStreetMap data is community-maintained and may be incomplete. Attribute OpenStreetMap contributors when displaying its data.
-- AI-generated fallback images are illustrative and are not photographs of the named hotel.
-- Distances are straight-line Haversine estimates, not walking/driving routes.
-- Booking.com search links are search links, not guaranteed direct property listing URLs.
-- Trip duration and travel period affect broad ranking heuristics only. There is no live weather, traffic or itinerary feasibility integration.
-
-## Troubleshooting
-
-- If the browser cannot connect, confirm the terminal says Flask is running and open `http://127.0.0.1:5000`.
-- If port 5000 is occupied, close the other Flask process before starting again.
-- If the UI looks unchanged, press `Ctrl+F5`.
-- If Sentence Transformers fails to download, remove/skip the optional `requirements-ml.txt` installation. Base TF-IDF recommendations continue to work.
-- Never rerun `scripts/preprocess.py` just to install an app update. It rebuilds the database from source data.
-
-## Verification
-
-This package was checked for Python syntax, JavaScript syntax, ZIP integrity, and recommendation-engine smoke tests against a copy of the existing database. A full browser test on the user's Windows machine is not possible from this build environment.
+Use the theme control in the top navigation to switch between light and dark mode. The selected theme is saved in the browser and restored on the next visit. On first visit, Roamly follows the operating system theme preference.

@@ -1,8 +1,9 @@
 """Roamly recommendation engine with explainable weighted-fit scoring."""
 from __future__ import annotations
-import math, re, sqlite3, unicodedata
+import math, re, sqlite3, unicodedata, os
 from pathlib import Path
 import pandas as pd
+import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
@@ -35,11 +36,13 @@ class TravelRecommendationEngine:
         self.db_path = Path(db_path)
         self.semantic_model = None
         self.semantic_error = None
+        self.semantic_enabled = os.getenv("ROAMLY_ENABLE_SEMANTIC", "0").strip() == "1"
         self.reload()
 
     def reload(self):
         self.semantic_model = None
         self.semantic_error = None
+        self._semantic_embeddings = None
         with sqlite3.connect(self.db_path) as con:
             self.stays = pd.read_sql_query("SELECT * FROM stays", con)
             self.destinations = pd.read_sql_query("SELECT * FROM destinations", con)
@@ -50,13 +53,23 @@ class TravelRecommendationEngine:
             return
         text_cols = [c for c in ["property_name","property_type","hotel_brand","hotel_description","hotel_facilities","room_type","city","address"] if c in self.stays]
         self.stays["_text"] = self.stays[text_cols].fillna("").astype(str).agg(" ".join, axis=1)
+        # Stable row positions let each request slice the one precomputed sparse matrix.
+        self.stays = self.stays.reset_index(drop=True)
+        self.stays["_row_idx"] = range(len(self.stays))
         self.vectorizer = TfidfVectorizer(stop_words="english", max_features=12000, ngram_range=(1,2), min_df=1)
         self.matrix = self.vectorizer.fit_transform(self.stays["_text"].tolist())
+        self._city_norm = self.stays["city"].fillna("").map(norm)
+        self._state_norm = self.stays.get("state", pd.Series("", index=self.stays.index)).fillna("").map(norm)
 
     def _dedupe(self, df):
         if df.empty: return df
         d=df.copy()
-        d["_property_key"] = d.apply(lambda r: "|".join((norm(r.get("property_name")),norm(r.get("city")))),axis=1)
+        # Prefer stable source identity. Name+city alone can merge distinct hotels.
+        prop = d.get("property_id", pd.Series(index=d.index, dtype=object)).fillna("").astype(str).str.strip()
+        rec = d.get("record_key", pd.Series(index=d.index, dtype=object)).fillna("").astype(str).str.strip()
+        address = d.get("address", pd.Series(index=d.index, dtype=object)).fillna("").astype(str)
+        fallback = d.apply(lambda r: "|".join((norm(r.get("property_name")), norm(r.get("city")), norm(r.get("address"))[:60])), axis=1)
+        d["_property_key"] = ["pid:"+v if v and v.lower() not in {"nan","none"} else ("rk:"+r if r and r.lower() not in {"nan","none"} else "fallback:"+f) for v,r,f in zip(prop,rec,fallback)]
         rating=pd.to_numeric(d.get("review_rating"),errors="coerce").fillna(0)
         reviews=pd.to_numeric(d.get("review_count"),errors="coerce").fillna(0).clip(upper=10000)
         d["_quality"]=rating*100+reviews/100
@@ -88,102 +101,141 @@ class TravelRecommendationEngine:
             if not temple.empty:return temple.iloc[0].to_dict()
         return None
 
-    def _semantic_similarity(self, query, texts):
+    def _semantic_similarity(self, query, texts, row_ids=None):
         """Return semantic similarities in [0, 1], or None when optional ML is unavailable."""
         if not query or not texts:
+            return None
+        if not self.semantic_enabled:
             return None
         try:
             if self.semantic_model is None:
                 from sentence_transformers import SentenceTransformer
                 self.semantic_model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")
+            if self._semantic_embeddings is None:
+                self._semantic_embeddings = self.semantic_model.encode(
+                    self.stays["_text"].fillna("").astype(str).tolist(),
+                    normalize_embeddings=True, convert_to_numpy=True, show_progress_bar=False
+                )
             q_emb = self.semantic_model.encode([query], normalize_embeddings=True, convert_to_numpy=True)
-            t_emb = self.semantic_model.encode(texts, normalize_embeddings=True, convert_to_numpy=True, show_progress_bar=False)
-            # Cosine values can be negative; map to [0, 1] for consistent score blending.
-            sims = (t_emb @ q_emb[0] + 1.0) / 2.0
-            return sims.clip(0.0, 1.0)
+            # Use cached corpus embeddings; never re-encode every property's text per request.
+            ids = row_ids if row_ids is not None else np.arange(len(texts))
+            sims = self._semantic_embeddings[ids] @ q_emb[0]
+            return ((sims + 1.0) / 2.0).clip(0.0, 1.0)
         except Exception as exc:
             # Keep Roamly fully usable offline or without the optional model installed.
             self.semantic_error = str(exc)
             return None
 
-    def _score(self, df, query, preferences, property_type, target=None, radius_km=1):
+    def _score(self, df, query, preferences, property_type, target=None, radius_km=1, include_breakdown=True):
+        """Vectorized weighted-fit score over a precomputed TF-IDF corpus slice."""
         if df.empty:
             return df
         d = df.copy()
-        texts = d["_text"].fillna("").astype(str).tolist()
-        tfidf_sims = [0.0] * len(d)
+        n = len(d)
+        row_ids = d["_row_idx"].to_numpy(dtype=int) if "_row_idx" in d.columns else None
+        tfidf_sims = np.zeros(n, dtype=float)
+        semantic_sims = None
         if self.vectorizer is not None and query.strip():
             qv = self.vectorizer.transform([query])
-            tfidf_sims = cosine_similarity(qv, self.vectorizer.transform(texts)).ravel()
-        semantic_sims = self._semantic_similarity(query, texts) if query.strip() else None
-        pref_amenities = [(p, AMENITY_COLUMNS[norm(p)]) for p in (preferences or []) if norm(p) in AMENITY_COLUMNS]
-        scores, coverages, breakdowns = [], [], []
+            corpus_slice = self.matrix[row_ids] if row_ids is not None else self.vectorizer.transform(d["_text"].fillna("").astype(str).tolist())
+            tfidf_sims = cosine_similarity(qv, corpus_slice).ravel()
+            if self.semantic_enabled:
+                semantic_sims = self._semantic_similarity(query, d["_text"].fillna("").astype(str).tolist(), row_ids)
+        factors = {}
+        if target and all(target.get(k) is not None for k in ("latitude", "longitude")):
+            lat = pd.to_numeric(d.get("latitude"), errors="coerce").to_numpy(dtype=float)
+            lon = pd.to_numeric(d.get("longitude"), errors="coerce").to_numpy(dtype=float)
+            valid = np.isfinite(lat) & np.isfinite(lon)
+            if valid.any():
+                lat2, lon2 = math.radians(float(target["latitude"])), math.radians(float(target["longitude"]))
+                p1 = np.radians(lat)
+                dp = lat2 - p1
+                dl = lon2 - np.radians(lon)
+                a = np.sin(dp / 2) ** 2 + np.cos(p1) * math.cos(lat2) * np.sin(dl / 2) ** 2
+                dist = 2 * 6371.0088 * np.arcsin(np.sqrt(np.clip(a, 0, 1)))
+                radius = max(float(radius_km or 1), 0.5)
+                location_values = np.maximum(0.0, 1.0 - dist / radius)
+                location_values[~valid] = np.nan
+                factors["location"] = (location_values, WEIGHTS["location"])
+        if query.strip():
+            text_present = d["_text"].fillna("").astype(str).str.strip().ne("").to_numpy()
+            pref_values = tfidf_sims if semantic_sims is None else (0.25 * tfidf_sims + 0.75 * semantic_sims)
+            pref_values = np.clip(pref_values, 0, 1)
+            pref_values[~text_present] = np.nan
+            factors["preference"] = (pref_values, WEIGHTS["preference"])
+        if property_type:
+            wanted = norm(property_type)
+            actual = d.get("property_type", pd.Series("", index=d.index)).fillna("").map(norm)
+            vals = np.array([1.0 if wanted in x or x in wanted else 0.0 for x in actual], dtype=float)
+            vals[actual.eq("").to_numpy()] = np.nan
+            factors["property_type"] = (vals, WEIGHTS["property_type"])
+        rating = pd.to_numeric(d.get("review_rating", pd.Series(np.nan, index=d.index)), errors="coerce").to_numpy(dtype=float)
+        rating_values = np.clip(rating, 0, 10) / 10.0
+        rating_values[~np.isfinite(rating)] = np.nan
+        factors["rating"] = (rating_values, WEIGHTS["rating"])
+        requested = [(p, AMENITY_COLUMNS[norm(p)]) for p in (preferences or []) if norm(p) in AMENITY_COLUMNS]
+        if requested:
+            sums = np.zeros(n, dtype=float)
+            counts = np.zeros(n, dtype=float)
+            for _, col in requested:
+                vals = d.get(col, pd.Series(np.nan, index=d.index))
+                known = vals.notna().to_numpy()
+                values = vals.fillna(0).astype(str).str.strip().str.lower().isin({"1", "1.0", "true", "yes"}).to_numpy(dtype=float)
+                sums += values * known
+                counts += known
+            amenity_values = np.divide(sums, counts, out=np.full(n, np.nan), where=counts > 0)
+            factors["amenities"] = (amenity_values, WEIGHTS["amenities"])
+        reviews = pd.to_numeric(d.get("review_count", pd.Series(np.nan, index=d.index)), errors="coerce").to_numpy(dtype=float)
+        review_values = np.log1p(np.maximum(0, np.nan_to_num(reviews, nan=0))) / math.log1p(500)
+        review_values = np.clip(review_values, 0, 1)
+        review_values[~np.isfinite(reviews)] = np.nan
+        factors["review_confidence"] = (review_values, WEIGHTS["review_confidence"])
+
+        numerator = np.zeros(n, dtype=float)
+        denominator = np.zeros(n, dtype=float)
+        for values, weight in factors.values():
+            valid = np.isfinite(values)
+            numerator[valid] += values[valid] * weight
+            denominator[valid] += weight
+        scores = np.divide(numerator, denominator, out=np.zeros(n), where=denominator > 0)
+        d["recommendation_score"] = scores
+        d["score_coverage"] = denominator / 100.0
+
         labels = {
             "location": "Location and proximity", "preference": "Semantic preference match",
             "property_type": "Property type", "rating": "Guest rating",
             "amenities": "Requested amenities", "review_confidence": "Review confidence"
         }
-        for pos, (_, row) in enumerate(d.iterrows()):
-            factors = {}
-            if target and all(pd.notna(target.get(k)) for k in ("latitude", "longitude")) and pd.notna(row.get("latitude")) and pd.notna(row.get("longitude")):
-                dist = haversine_km(row.get("latitude"), row.get("longitude"), target.get("latitude"), target.get("longitude"))
-                if dist is not None:
-                    radius = max(float(radius_km or 1), 0.5)
-                    factors["location"] = (max(0.0, 1.0 - dist / radius), WEIGHTS["location"])
-            if query.strip() and str(row.get("_text") or "").strip():
-                tfidf_value = float(tfidf_sims[pos] or 0.0)
-                if semantic_sims is not None:
-                    semantic_value = float(semantic_sims[pos])
-                    pref_value = 0.25 * tfidf_value + 0.75 * semantic_value
-                else:
-                    pref_value = tfidf_value
-                factors["preference"] = (max(0.0, min(1.0, pref_value)), WEIGHTS["preference"])
-            if property_type and pd.notna(row.get("property_type")) and str(row.get("property_type")).strip():
-                wanted, actual = norm(property_type), norm(row.get("property_type"))
-                factors["property_type"] = (1.0 if wanted in actual or actual in wanted else 0.0, WEIGHTS["property_type"])
-            rating = pd.to_numeric(pd.Series([row.get("review_rating")]), errors="coerce").iloc[0]
-            if pd.notna(rating):
-                # Most source ratings are on a 0-10 scale; preserve that scale.
-                rating_value = max(0.0, min(10.0, float(rating))) / 10.0
-                factors["rating"] = (rating_value, WEIGHTS["rating"])
-            known = []
-            for _, col in pref_amenities:
-                value = row.get(col)
-                if pd.notna(value):
-                    known.append(1.0 if str(value).strip().lower() in {"1", "1.0", "true", "yes"} else 0.0)
-            if known:
-                factors["amenities"] = (sum(known) / len(known), WEIGHTS["amenities"])
-            reviews = pd.to_numeric(pd.Series([row.get("review_count")]), errors="coerce").iloc[0]
-            if pd.notna(reviews):
-                confidence = min(1.0, math.log1p(max(0.0, float(reviews))) / math.log1p(500))
-                factors["review_confidence"] = (confidence, WEIGHTS["review_confidence"])
-
-            available_weight = sum(weight for _, weight in factors.values())
-            score = sum(value * weight for value, weight in factors.values()) / available_weight if available_weight else 0.0
-            breakdown = {}
-            for key, (value, weight) in factors.items():
-                breakdown[key] = {
-                    "label": labels[key], "value": round(value, 4), "weight": weight,
-                    "contribution": round((value * weight / available_weight) * 100, 2) if available_weight else 0,
-                    "raw_points": round(value * weight, 2)
-                }
-            scores.append(score)
-            coverages.append(available_weight / 100.0)
-            breakdowns.append({
-                "factors": breakdown,
-                "available_weight": available_weight,
-                "missing_weight": 100 - available_weight,
-                "coverage": round(available_weight / 100.0, 4),
-                "method": "Sentence Transformer + TF-IDF" if semantic_sims is not None else "TF-IDF fallback",
-                "formula": "Final score = sum(factor score × factor weight) / sum(available factor weights)"
-            })
-        d["recommendation_score"] = scores
-        d["score_coverage"] = coverages
-        d["score_breakdown"] = breakdowns
+        if include_breakdown:
+            breakdowns = []
+            for i in range(n):
+                detail = {}
+                for key, (values, weight) in factors.items():
+                    value = values[i]
+                    if not np.isfinite(value):
+                        continue
+                    contribution = (value * weight / denominator[i]) * 100 if denominator[i] else 0
+                    detail[key] = {
+                        "label": labels[key], "value": round(float(value), 4), "weight": weight,
+                        "contribution": round(float(contribution), 2),
+                        "raw_points": round(float(value * weight), 2)
+                    }
+                breakdowns.append({
+                    "factors": detail, "available_weight": float(denominator[i]),
+                    "missing_weight": float(100 - denominator[i]),
+                    "coverage": round(float(denominator[i] / 100), 4),
+                    "method": "Sentence Transformer + TF-IDF" if semantic_sims is not None else "TF-IDF fallback",
+                    "formula": "Final score = sum(factor score × factor weight) / sum(available factor weights)"
+                })
+            d["score_breakdown"] = breakdowns
         return d.sort_values("recommendation_score", ascending=False)
 
     def recommend_stays(self, city, property_type=None, preferences=None, purpose=None, attraction=None, radius_km=1, limit=10, travel_context=None):
-        d=self.stays[self.stays["city"].map(norm)==norm(city)].copy()
+        city_key = norm(city)
+        # State-level destinations (notably Goa) include every locality in that state.
+        city_mask = self._city_norm.eq(city_key)
+        state_mask = self._state_norm.eq(city_key)
+        d = self.stays[city_mask | state_mask].copy()
         if d.empty:return []
         effective=list(preferences or [])
         if norm(city) in {"ujjain","goa","varanasi","haridwar","ayodhya","mathura","vrindavan"}:
@@ -207,17 +259,11 @@ class TravelRecommendationEngine:
         d=d.where(pd.notna(d),None)
         return d.to_dict("records")
 
-    def recommend_destinations(self, property_type=None, preferences=None, purpose=None, limit=10, travel_context=None):
+    def recommend_destinations(self, property_type=None, preferences=None, purpose=None, limit=10, travel_context=None, _scored=None):
         """Rank destinations from available stay evidence plus the traveller's context."""
         if self.stays.empty:
             return []
-        d = self._dedupe(self.stays)
-        # Unmapped source rows can be individual properties in small localities, not
-        # reliable destination recommendations. Exclude them from destination discovery.
-        if "destination_id" in d.columns:
-            d = d[d["destination_id"].notna()].copy()
-        if d.empty:
-            return []
+        d = _scored.copy() if _scored is not None else self._dedupe(self.stays)
         if "_text" not in d:
             text_cols = [c for c in ["property_name", "property_type", "hotel_description", "hotel_facilities", "city", "state", "country"] if c in d]
             d["_text"] = d[text_cols].fillna("").astype(str).agg(" ".join, axis=1)
@@ -226,16 +272,22 @@ class TravelRecommendationEngine:
         # Words such as "North India", "3-4 days" and "family" are not hotel
         # description keywords and previously diluted TF-IDF similarity.
         query = " ".join([str(purpose or ""), str(property_type or ""), " ".join(preferences or [])]).strip()
-        d = self._score(d, query, preferences or [], property_type)
+        if _scored is None:
+            d = self._score(d, query, preferences or [], property_type, include_breakdown=False)
+        # Prefer destinations with a small minimum inventory to avoid surfacing
+        # one-record localities as top recommendations.
+        # Grouping still retains the unmapped source rows.
         # Prefer a real destination_id, but retain valid city/state rows when source mapping is missing.
         group_cols = [c for c in ["city", "state", "country"] if c in d.columns]
         grouped = d.groupby(group_cols, dropna=False).agg(
             match_score=("recommendation_score", "mean"),
-            matching_stays=("property_name", "nunique"),
+            matching_stays=("property_name", "count"),
             score_coverage=("score_coverage", "mean")
         ).reset_index()
         grouped["city"] = grouped.get("city", pd.Series(index=grouped.index, dtype=object)).fillna("")
         grouped = grouped[grouped["city"].astype(str).str.strip() != ""].copy()
+        if (grouped["matching_stays"] >= 3).any():
+            grouped = grouped[grouped["matching_stays"] >= 3].copy()
         # Lightweight geographic/context reranking makes the two discovery modes useful
         # even before Roamly has enough user-feedback data to train a learned ranker.
         context_scores = []
@@ -326,9 +378,22 @@ class TravelRecommendationEngine:
         return out.where(pd.notna(out), None).to_dict("records")
 
     def recommend_complete_trip(self, property_type=None, preferences=None, purpose=None, limit=5, travel_context=None):
-        destinations = self.recommend_destinations(property_type, preferences, purpose, limit, travel_context)
+        """Score the stay corpus once and reuse that ranking for destination and stay cards."""
+        effective = list(preferences or [])
+        query = " ".join([str(purpose or ""), str(property_type or ""), " ".join(effective)]).strip()
+        ranked = self._score(self._dedupe(self.stays), query, effective, property_type, include_breakdown=False)
+        destinations = self.recommend_destinations(
+            property_type, preferences, purpose, limit, travel_context, _scored=ranked
+        )
+        if not destinations:
+            return []
         results = []
         for dest in destinations:
-            stays = self.recommend_stays(dest.get("city"), property_type, preferences, purpose=purpose, limit=3, travel_context=travel_context)
-            results.append({"destination": dest, "recommended_stays": stays})
+            city_key, state_key = norm(dest.get("city")), norm(dest.get("state"))
+            city_series = ranked["city"].fillna("").map(norm)
+            state_series = ranked.get("state", pd.Series("", index=ranked.index)).fillna("").map(norm)
+            subset = ranked[city_series.eq(city_key) & state_series.eq(state_key)].head(3).copy()
+            subset = subset.drop(columns=["_text", "_row_idx"], errors="ignore")
+            subset = subset.where(pd.notna(subset), None)
+            results.append({"destination": dest, "recommended_stays": subset.to_dict("records")})
         return results

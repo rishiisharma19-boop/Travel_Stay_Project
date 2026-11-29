@@ -1,5 +1,5 @@
 from __future__ import annotations
-import json, math, sqlite3
+import json, math, sqlite3, hashlib
 from pathlib import Path
 from flask import Flask, jsonify, render_template, request
 from recommendation_engine import TravelRecommendationEngine, norm, haversine_km
@@ -24,14 +24,21 @@ def seed_popular_destinations():
     ]
     with db() as con:
         for city, state, country in seeds:
-            con.execute("""INSERT INTO destinations(city,state,country)
-                SELECT ?,?,? WHERE NOT EXISTS
-                (SELECT 1 FROM destinations WHERE lower(city)=lower(?) AND lower(country)=lower(?))""",
-                (city, state, country, city, country))
-        # The source sample already contains Ooty properties with NULL destination_id.
-        did = con.execute("SELECT destination_id FROM destinations WHERE lower(city)='ooty' AND lower(country)='india' LIMIT 1").fetchone()
-        if did:
-            con.execute("UPDATE stays SET destination_id=? WHERE lower(city)='ooty' AND destination_id IS NULL", (did[0],))
+            did = "dest_" + hashlib.sha1(f"{norm(city)}|{norm(state)}|{norm(country)}".encode()).hexdigest()[:16]
+            con.execute("""INSERT INTO destinations(destination_id,city,state,country)
+                SELECT ?,?,?,? WHERE NOT EXISTS
+                (SELECT 1 FROM destinations WHERE lower(city)=lower(?) AND lower(state)=lower(?) AND lower(country)=lower(?))""",
+                (did, city, state, country, city, state, country))
+            con.execute("""UPDATE destinations SET destination_id=?
+                WHERE lower(city)=lower(?) AND lower(state)=lower(?) AND lower(country)=lower(?)
+                  AND (destination_id IS NULL OR destination_id='')""",
+                (did, city, state, country))
+        # Use the actual canonical ID already in the master table, not a guessed ID.
+        ooty = con.execute("""SELECT destination_id FROM destinations
+            WHERE lower(city)='ooty' AND lower(state)='tamil nadu' AND lower(country)='india'
+            AND destination_id IS NOT NULL LIMIT 1""").fetchone()
+        if ooty:
+            con.execute("UPDATE stays SET destination_id=? WHERE lower(city)='ooty' AND (destination_id IS NULL OR destination_id='')", (ooty[0],))
 
 def seed_known_places():
     # Curated starter landmarks make attraction autocomplete useful before a user runs an OSM refresh.
@@ -69,12 +76,14 @@ def clean(value):
     if isinstance(value,float) and (math.isnan(value) or math.isinf(value)): return None
     return value
 
-@app.before_request
-def ensure_schema():
+def initialize_app():
+    """Run one-time schema/seeding work at startup, never on every HTTP request."""
+    global engine
     init_tables(DB_PATH)
     seed_popular_destinations()
     seed_known_places()
-    if engine is None: refresh_engine()
+    if engine is None:
+        refresh_engine()
 
 @app.get("/")
 def home(): return render_template("index.html")
@@ -90,9 +99,21 @@ def health():
 @app.get("/api/destinations")
 def destinations():
     q=request.args.get("q","").strip()
+    if len(q) < 2:
+        return jsonify([])
+    pattern = f"%{q}%"
     with db() as c:
-        rows=c.execute("SELECT destination_id,city,state,country FROM destinations WHERE city LIKE ? ORDER BY city LIMIT 15",(f"%{q}%",)).fetchall()
-    return jsonify([{"destination_id":r[0],"city":r[1],"state":r[2],"country":r[3]} for r in rows])
+        master = c.execute("""SELECT destination_id,city,state,country FROM destinations
+            WHERE city LIKE ? ORDER BY city LIMIT 30""", (pattern,)).fetchall()
+        stay_cities = c.execute("""SELECT NULL, city, state, country FROM stays
+            WHERE city LIKE ? GROUP BY city,state,country ORDER BY city LIMIT 30""", (pattern,)).fetchall()
+    found, seen = [], set()
+    for r in list(master) + list(stay_cities):
+        key = (norm(r[1]), norm(r[2]), norm(r[3]))
+        if key in seen: continue
+        seen.add(key)
+        found.append({"destination_id":r[0],"city":r[1],"state":r[2],"country":r[3]})
+    return jsonify(found[:20])
 
 @app.get("/api/questions")
 def questions():
@@ -165,19 +186,20 @@ def questions():
 def search_places():
     city=request.args.get("city","").strip(); q=request.args.get("q","").strip()
     if not city or len(q)<2: return jsonify([])
-    with db() as c:
-        candidates=c.execute("SELECT place_id,name,category,city,latitude,longitude FROM places").fetchall()
     city_key, query_key = norm(city), norm(q)
-    query_words=[w for w in query_key.split() if w]
-    matched=[]
-    for r in candidates:
-        if norm(r[3]) != city_key:
-            continue
-        name_key=norm(r[1])
-        if query_key in name_key or all(word in name_key for word in query_words):
-            matched.append(r)
-    matched.sort(key=lambda r:(0 if norm(r[1])==query_key else 1, len(str(r[1]))))
-    return jsonify([{"place_id":r[0],"name":r[1],"category":r[2],"latitude":r[4],"longitude":r[5]} for r in matched[:12]])
+    words = [w for w in query_key.split() if w]
+    with db() as c:
+        rows = c.execute("""SELECT place_id,name,category,city,latitude,longitude
+            FROM places WHERE lower(city)=lower(?) AND lower(name) LIKE ?
+            ORDER BY CASE WHEN lower(name)=lower(?) THEN 0 ELSE 1 END, length(name), name
+            LIMIT 40""", (city, f"%{q}%", q)).fetchall()
+    if words and not rows:
+        # Token fallback remains bounded to the selected city.
+        with db() as c:
+            rows = c.execute("""SELECT place_id,name,category,city,latitude,longitude
+                FROM places WHERE lower(city)=lower(?) ORDER BY name LIMIT 300""", (city,)).fetchall()
+        rows = [r for r in rows if all(w in norm(r[1]).split() for w in words)]
+    return jsonify([{"place_id":r[0],"name":r[1],"category":r[2],"latitude":r[4],"longitude":r[5]} for r in rows[:12]])
 
 @app.post("/api/recommend")
 def recommend():
@@ -189,7 +211,14 @@ def recommend():
     purpose=data.get("purpose") or None
     attraction=data.get("attraction") or None
     travel_context={k:data.get(k) for k in ("landscape","climate","region","companions","duration","travel_month","pace","priority") if data.get(k)}
-    radius=float(data.get("radius_km") or 1)
+    try:
+        radius = float(data.get("radius_km") or 1)
+        if not math.isfinite(radius) or radius < 0.5 or radius > 100:
+            raise ValueError
+    except (TypeError, ValueError):
+        return jsonify({"status":"error","message":"Distance must be between 0.5 and 100 km."}),400
+    if not isinstance(preferences, list):
+        return jsonify({"status":"error","message":"Preferences must be a list."}),400
     if mode=="destination_to_stay":
         if not city: return jsonify({"status":"error","message":"Choose a destination."}),400
         results=engine.recommend_stays(city,property_type,preferences,purpose,attraction,radius,10,travel_context)
@@ -219,6 +248,7 @@ def places():
         rows=c.execute("SELECT place_id,name,category,latitude,longitude FROM places WHERE city LIKE ? ORDER BY category,name LIMIT 300",(f"%{city}%",)).fetchall()
     return jsonify([{"place_id":r[0],"name":r[1],"category":r[2],"latitude":r[3],"longitude":r[4]} for r in rows])
 
+initialize_app()
+
 if __name__=="__main__":
-    init_tables(DB_PATH); seed_popular_destinations(); seed_known_places(); refresh_engine()
-    app.run(host="127.0.0.1",port=5000,debug=True)
+    app.run(host="127.0.0.1",port=5000,debug=False)

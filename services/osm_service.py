@@ -1,6 +1,6 @@
 """Cached, city-centred OSM import helpers. Public Overpass is used conservatively."""
 from __future__ import annotations
-import json, re, sqlite3, time
+import json, re, sqlite3, time, hashlib
 from pathlib import Path
 import requests
 
@@ -96,25 +96,38 @@ def fetch_city_osm(city, radius_m=8000, refresh=False, db=DB):
     with sqlite3.connect(db) as c:
         c.execute("PRAGMA foreign_keys=ON")
         state_name = "Goa" if city.casefold() == "goa" else ("Tamil Nadu" if city.casefold() == "ooty" else None)
-        c.execute("INSERT INTO destinations(city,state,country) SELECT ?,?,'India' WHERE NOT EXISTS (SELECT 1 FROM destinations WHERE lower(city)=lower(?) AND lower(country)='india')", (city,state_name,city))
+        destination_id = "dest_" + hashlib.sha1(f"{city.casefold()}|{(state_name or '').casefold()}|india".encode()).hexdigest()[:16]
+        c.execute("""INSERT INTO destinations(destination_id,city,state,country)
+            SELECT ?,?,?, 'India' WHERE NOT EXISTS
+            (SELECT 1 FROM destinations WHERE lower(city)=lower(?) AND lower(country)='india')""",
+            (destination_id, city, state_name, city))
+        c.execute("""UPDATE destinations SET destination_id=?
+            WHERE lower(city)=lower(?) AND lower(country)='india'
+              AND (destination_id IS NULL OR destination_id='')""", (destination_id, city))
+        destination_row = c.execute("""SELECT destination_id FROM destinations
+            WHERE lower(city)=lower(?) AND lower(country)='india'
+              AND destination_id IS NOT NULL LIMIT 1""", (city,)).fetchone()
+        if destination_row:
+            destination_id = destination_row[0]
         c.executemany("""INSERT INTO places(osm_type,osm_id,name,category,city,state,country,latitude,longitude,tags_json)
           VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(osm_type,osm_id) DO UPDATE SET name=excluded.name,category=excluded.category,
           latitude=excluded.latitude,longitude=excluded.longitude,tags_json=excluded.tags_json,updated_at=CURRENT_TIMESTAMP""",rows)
-        destinations={re.sub(r"[^a-z0-9]+"," ",str(n).casefold()).strip():did for did,n in c.execute("SELECT destination_id,city FROM destinations")}
+        # destination_id above is the canonical row for this requested city;
+        # do not rebuild a city-only dictionary that could collide across states.
         accommodation_types={"hotel","hostel","guest_house","apartment","motel","chalet","camp_site"}
         imported=0
         for typ,oid,name,category,city_name,state,country,lat,lon,tags_json in rows:
             tags=json.loads(tags_json)
             prop_type=tags.get("tourism")
             if prop_type not in accommodation_types: continue
-            city_key=re.sub(r"[^a-z0-9]+"," ",city.casefold()).strip()
-            did=destinations.get(city_key)
+            did=destination_id
+            locality = tags.get("addr:city") or tags.get("addr:suburb") or tags.get("addr:town") or city
             record_key=f"osm:{typ}:{oid}"
             c.execute("""INSERT OR IGNORE INTO stays(record_key,property_id,property_name,destination_id,city,state,country,mapping_status,
               property_type,hotel_brand,hotel_stars,review_rating,review_count,cleanliness_rating,room_type,room_count,hotel_description,
               hotel_facilities,has_wifi,has_parking,has_restaurant,has_pool,has_air_conditioning,latitude,longitude,address,pageurl,image_url)
               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-              (record_key,f"osm:{typ}:{oid}",name,did,city,state_name,"India","osm_imported",prop_type,tags.get("brand"),
+              (record_key,f"osm:{typ}:{oid}",name,did,locality,state_name,"India","osm_imported",prop_type,tags.get("brand"),
                None,None,None,None,None,None,tags.get("description"),", ".join(k for k in ["internet_access" if tags.get("internet_access") else None,"parking" if tags.get("parking") else None] if k),
                int(tags.get("internet_access") in ("yes","wlan")),int(tags.get("parking") in ("yes","private")),int(tags.get("restaurant") in ("yes","true")),0,int(tags.get("air_conditioning")=="yes"),lat,lon,tags.get("addr:full"),f"https://www.openstreetmap.org/{typ}/{oid}",tags.get("image")))
             imported += c.execute("SELECT changes()").fetchone()[0]
