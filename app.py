@@ -1,14 +1,19 @@
 from __future__ import annotations
 import json, math, sqlite3, hashlib
 from pathlib import Path
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, redirect, url_for, session, flash
 from recommendation_engine import TravelRecommendationEngine, norm, haversine_km
+from werkzeug.security import generate_password_hash, check_password_hash
+import re
 from services.osm_service import init_tables, fetch_city_osm
 
 ROOT=Path(__file__).resolve().parent
 DB_PATH=ROOT/"travel_stay.db"
 app=Flask(__name__)
+app.secret_key=__import__("os").environ.get("ROAMLY_SECRET_KEY", "roamly-local-development-key-change-before-deployment")
 app.config["JSON_SORT_KEYS"]=False
+app.config["SESSION_COOKIE_HTTPONLY"]=True
+app.config["SESSION_COOKIE_SAMESITE"]="Lax"
 engine=None
 
 def db(): return sqlite3.connect(DB_PATH)
@@ -80,13 +85,53 @@ def initialize_app():
     """Run one-time schema/seeding work at startup, never on every HTTP request."""
     global engine
     init_tables(DB_PATH)
+    with db() as con:
+        con.execute("CREATE TABLE IF NOT EXISTS users (user_id INTEGER PRIMARY KEY AUTOINCREMENT, full_name TEXT NOT NULL, email TEXT NOT NULL UNIQUE COLLATE NOCASE, password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
     seed_popular_destinations()
     seed_known_places()
     if engine is None:
         refresh_engine()
 
 @app.get("/")
-def home(): return render_template("index.html")
+def home(): return render_template("index.html", current_user=session.get("user_name"), current_email=session.get("user_email"))
+
+@app.get("/signup")
+def signup_page():
+    if session.get("user_id"): return redirect(url_for("home"))
+    return render_template("signup.html", mode="signup")
+
+@app.get("/login")
+def login_page():
+    if session.get("user_id"): return redirect(url_for("home"))
+    return render_template("signup.html", mode="login")
+
+@app.post("/api/signup")
+def signup_api():
+    data=request.get_json(silent=True) or {}
+    name=str(data.get("name","")).strip(); email=str(data.get("email","")).strip().lower(); password=str(data.get("password", ""))
+    if len(name)<2 or len(name)>80: return jsonify({"message":"Enter a name between 2 and 80 characters."}),400
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+",email): return jsonify({"message":"Enter a valid email address."}),400
+    if len(password)<8: return jsonify({"message":"Use a password with at least 8 characters."}),400
+    try:
+        with db() as con:
+            cur=con.execute("INSERT INTO users(full_name,email,password_hash) VALUES(?,?,?)",(name,email,generate_password_hash(password)))
+            uid=cur.lastrowid
+    except sqlite3.IntegrityError:
+        return jsonify({"message":"An account with this email already exists. Please log in."}),409
+    session.clear(); session.update({"user_id":uid,"user_name":name,"user_email":email})
+    return jsonify({"status":"success","redirect":"/"})
+
+@app.post("/api/login")
+def login_api():
+    data=request.get_json(silent=True) or {}; email=str(data.get("email","")).strip().lower(); password=str(data.get("password", ""))
+    with db() as con: row=con.execute("SELECT user_id,full_name,email,password_hash FROM users WHERE email=?",(email,)).fetchone()
+    if not row or not check_password_hash(row[3],password): return jsonify({"message":"Email or password is incorrect."}),401
+    session.clear(); session.update({"user_id":row[0],"user_name":row[1],"user_email":row[2]})
+    return jsonify({"status":"success","redirect":"/"})
+
+@app.post("/logout")
+def logout():
+    session.clear(); return redirect(url_for("home"))
 
 @app.get("/api/health")
 def health():

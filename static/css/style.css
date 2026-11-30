@@ -230,3 +230,11 @@ footer{border-top:1px solid #e9eef2}
   .theme-toggle{padding:8px 10px}
   .theme-label{font-size:10px}
 }
+
+/* V9: account navigation, higher-contrast light theme and clickable complete-trip stays */
+.account-actions{display:flex;align-items:center;gap:9px;margin-right:14px}.account-actions form{margin:0}.account-link{display:inline-flex;align-items:center;justify-content:center;padding:9px 13px;border:1px solid #cbd8e6;border-radius:999px;background:#fff;color:#203a53;text-decoration:none;font:700 11px 'DM Sans',sans-serif;cursor:pointer}.account-primary{background:#1d5fc1;border-color:#1d5fc1;color:#fff}.welcome-user{font-size:11px;font-weight:700;color:#38536b}.trip-details-toggle{border:0;background:transparent;cursor:pointer;padding:5px 0;font:700 11px 'DM Sans',sans-serif}.trip-stay-details{display:grid;grid-template-columns:1fr;gap:12px;margin-top:16px;padding-top:14px;border-top:1px solid #dce5ee}.trip-stay-details .result-card{box-shadow:none;border-color:#dce5ee}.trip-stay-details .card-visual{height:130px;flex-basis:130px}.trip-result-card{cursor:default}
+/* Clearer, higher-contrast light palette */
+:root{--ink:#142b40;--muted:#52677b;--line:#d7e1eb;--bg:#f3f7fb;--blue:#175fc2;--blue2:#124c9c}
+body{background:#f3f7fb;color:#172f45}.hero-copy p,.section-head p,.results-head p{color:#52677b}.card-description,.how-grid p,.refine-copy p,.data-note,.form-foot p,.field>small,.context-note{color:#53697e}.card-location{color:#175fc2}.meta-pill{background:#edf3f8;color:#40576c}.panel{border-color:#d8e2ec;box-shadow:0 14px 40px rgba(25,52,78,.07)}.mode-card{border-color:#d4e0eb;background:#fff}.mode-card p{color:#52677b}.how{background:linear-gradient(180deg,#eaf1f8 0%,#f3f7fb 100%)}.how-grid article{background:#fff;border-color:#d8e2ec}.data-note{background:#edf3f8;border-color:#d7e1eb}
+:root[data-theme="dark"] .account-link{background:#1d2c3a;color:#dce8f3;border-color:#43586b}:root[data-theme="dark"] .account-primary{background:#2867c6;color:#fff}:root[data-theme="dark"] .welcome-user{color:#c4d2df}:root[data-theme="dark"] .trip-stay-details{border-color:#304150}:root[data-theme="dark"] .trip-stay-details .result-card{border-color:#34495a}
+@media(max-width:700px){.account-actions{margin-right:0}.welcome-user{display:none}.header-actions{gap:8px}.account-link{padding:8px 10px;font-size:10px}}

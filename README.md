@@ -1,4 +1,4 @@
-# Roamly V8 Complete Upgrade (from V7)
+# Roamly V9 Complete Upgrade (from V7)
 
 This is the **complete Roamly project**, not a small patch. It consolidates the V7 project with the data/database repair, recommendation-engine performance and scoring updates, safer CSV importer, OpenStreetMap service fixes, and the refreshed responsive frontend with light/dark mode.
 
@@ -10,6 +10,10 @@ This is the **complete Roamly project**, not a small patch. It consolidates the 
 - Safer incremental CSV importer and database repair utility.
 - OpenStreetMap import service and its cache directory.
 - Updated frontend: adaptive questions, destination suggestions, results and refinement UI, map support, responsive layout, visual polish, and persistent light/dark theme toggle.
+- V9 account onboarding with sign-up/login, hashed passwords and a redirect to the three-mode trip planner. Guest access remains available.
+- Complete Trip result cards expand to reveal recommended stay details and Booking.com search links.
+- Ten distinct general destination images plus dedicated imagery/mappings for more Indian destinations.
+- Improved light-mode text contrast and surface colors.
 - Raw and processed datasets needed by the project.
 
 ## Install from V7
@@ -18,7 +22,7 @@ This is the **complete Roamly project**, not a small patch. It consolidates the 
 
 1. Stop the currently running Roamly server (`Ctrl+C`).
 2. Keep your existing V7 folder unchanged as a rollback copy.
-3. Create a new folder, for example `Roamly_V8`, and extract the entire ZIP into it. The `app.py`, `travel_stay.db`, `templates`, `static`, `services`, `scripts`, and `data` items should be directly inside this folder, not inside an extra nested folder.
+3. Create a new folder, for example `Roamly_V9`, and extract the entire ZIP into it. The `app.py`, `travel_stay.db`, `templates`, `static`, `services`, `scripts`, and `data` items should be directly inside this folder, not inside an extra nested folder.
 4. On Windows, double-click `START_ROAMLY.bat`.
 5. The launcher creates `.venv` if needed, installs `requirements.txt`, and starts Flask.
 6. Open `http://127.0.0.1:5000` in your browser.
@@ -76,3 +80,13 @@ The first semantic-model use downloads `sentence-transformers/all-MiniLM-L6-v2` 
 ## Theme and interface
 
 Use the theme control in the top navigation to switch between light and dark mode. The selected theme is saved in the browser and restored on the next visit. On first visit, Roamly follows the operating system theme preference.
+
+
+## V9 experience updates
+- Added `/signup` and `/login` account pages. New accounts are stored in SQLite with Werkzeug password hashes; email verification and password recovery are not configured, so this is a local prototype account flow.
+- After sign-up or login, users land on the main planner and can choose one of the three recommendation modes. Guest access remains available.
+- Complete Trip results now expand to show full stay cards, including property details and the same Booking.com search redirect used by stay recommendations.
+- Replaced the ten general fallback images with distinct generated destination scenes and added destination-specific image mappings for Jaipur, Jaisalmer, Meghalaya, Shimla, Varanasi, Kerala, Rishikesh and Manali. Images are illustrative, not verified property photographs.
+- Improved light-mode text contrast, surface colors and account navigation.
+
+**Security note:** Set a strong `ROAMLY_SECRET_KEY` environment variable before exposing the app beyond local development. Do not use the prototype account system as production authentication without HTTPS, CSRF protection, email verification, rate limiting and account recovery.
