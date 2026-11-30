@@ -128,7 +128,7 @@ form.addEventListener("submit",async e=>{
  const missing=(requiredByMode[state.mode]||[]).filter(k=>!String(payload[k]??'').trim());
  if(missing.length){const labels={purpose:'trip purpose',companions:'travellers',duration:'trip duration',travel_month:'travel month',landscape:'destination type',region:'region',pace:'travel pace'};showError(`Please answer: ${missing.map(k=>labels[k]||k).join(', ')}.`);const first=document.getElementById(`q-${missing[0]}`);if(first)first.focus();return}
  submitButton.disabled=true;const idle=state.mode==='stay_to_destination'?'Find my match':state.mode==='complete_trip'?'Plan my trip':'Find my recommendations';submitButton.querySelector('span').textContent='Finding your matches...';
- try{const r=await fetch('/api/recommend',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const data=await r.json();if(!r.ok||data.status!=='success')throw Error(data.message||'Could not generate recommendations.');if(!Array.isArray(data.results)||!data.results.length)throw Error('No destinations matched these answers. Try a different region or destination style.');renderResults(data);resultsSection.classList.remove('hidden');resultsSection.scrollIntoView({behavior:'smooth'})}
+ try{const r=await fetch('/api/recommend',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const data=await r.json();if(!r.ok||data.status!=='success')throw Error(data.message||'Could not generate recommendations.');if(!Array.isArray(data.results)||!data.results.length)throw Error('No destinations matched these answers. Try a different region or destination style.');sessionStorage.setItem('roamlyLatestResults',JSON.stringify(data));window.location.href='/results'}
  catch(err){showError(err.message||'Something went wrong while finding your match.')}
  finally{submitButton.disabled=false;submitButton.querySelector('span').textContent=idle}
 });
@@ -212,3 +212,27 @@ function renderMap(stays,target){const valid=stays.filter(s=>num(s.latitude)!==n
 function hideMap(){ $('map-wrap').classList.add('hidden');if(state.map){state.map.remove();state.map=null}}
 function formatPropertyType(value){const raw=String(value??'').trim();if(!raw)return 'Accommodation';if(/^\d+$/.test(raw))return `Property type #${raw}`;const key=raw.toLowerCase().replace(/[ _-]+/g,' ');const labels={'guest house':'Guest House','bed and breakfast':'Bed & Breakfast','holiday home':'Holiday Home','camping':'Camping'};return labels[key]||raw.replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase())}
 function num(v){if(v===null||v===undefined||v==='')return null;const n=Number(v);return Number.isFinite(n)?n:null}function titleCase(s){return String(s).replace(/\b\w/g,c=>c.toUpperCase())}function truncate(s,n){s=String(s);return s.length>n?s.slice(0,n).trim()+'…':s}function safeUrl(v){try{const u=new URL(v);return ['http:','https:'].includes(u.protocol)?u.href:''}catch{return ''}}function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function attr(s){return esc(s)}function showError(s){errorBox.textContent=s;errorBox.classList.remove('hidden')}function clearError(){errorBox.textContent='';errorBox.classList.add('hidden')}
+
+/* V11 editorial interactions: reveal-on-scroll, navbar polish and destination shortcuts. */
+(function roamlyEditorialEnhancements(){
+ const nav=document.querySelector('.topbar');
+ const updateNav=()=>{if(nav)nav.classList.toggle('scrolled',window.scrollY>18)};
+ updateNav();window.addEventListener('scroll',updateNav,{passive:true});
+ const revealTargets=document.querySelectorAll('.discover-section,.destination-tile,.planner-intro-band,.mode-grid,.panel,.travel-story,.stay-showcase,.premium-how,.final-invite');
+ revealTargets.forEach(el=>el.classList.add('reveal-on-scroll'));
+ if('IntersectionObserver' in window){
+  const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{
+   if(entry.isIntersecting){entry.target.classList.add('is-visible');observer.unobserve(entry.target)}
+  }),{threshold:.12,rootMargin:'0px 0px -35px 0px'});
+  revealTargets.forEach(el=>observer.observe(el));
+ }else revealTargets.forEach(el=>el.classList.add('is-visible'));
+ document.querySelectorAll('.destination-tile[data-destination]').forEach(tile=>tile.addEventListener('click',()=>{
+  const city=tile.dataset.destination,input=document.getElementById('city-input');
+  if(input){
+   const firstMode=document.querySelector('.mode-card[data-mode="destination_to_stay"]');
+   if(firstMode&&!firstMode.classList.contains('active'))firstMode.click();
+   input.value=city;input.dispatchEvent(new Event('input',{bubbles:true}));
+   document.getElementById('planner')?.scrollIntoView({behavior:'smooth'});
+  }
+ }));
+})();

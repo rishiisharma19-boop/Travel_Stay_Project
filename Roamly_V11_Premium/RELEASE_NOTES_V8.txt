@@ -1,0 +1,24 @@
+ROAMLY V8 COMPLETE UPGRADE FROM V7
+
+This package replaces the need to apply separate upgrade ZIPs.
+
+Included in one full project:
+1. V7 Flask application and frontend baseline.
+2. Repaired SQLite database and safer destination mapping.
+3. Recommendation calculation and performance improvements.
+4. Safer incremental CSV stay importer.
+5. OpenStreetMap service and destination ID fixes.
+6. Refreshed responsive frontend and persistent light/dark mode.
+7. Windows launcher, requirements, scripts, and source datasets.
+
+INSTALL:
+- Keep your V7 folder as a backup.
+- Extract this ZIP into a NEW folder (for example Roamly_V8).
+- Double-click START_ROAMLY.bat.
+- Open http://127.0.0.1:5000.
+
+Do not apply the older V2-V7 patch ZIPs on top of this package.
+The included travel_stay.db is already repaired. Do not run the repair script during normal startup.
+
+DATA LIMITATIONS:
+The Booking.com source data is historical (2016), not live availability or pricing. OSM coverage varies. The 23 records without safe destination mappings remain unmapped rather than being assigned by guesswork.

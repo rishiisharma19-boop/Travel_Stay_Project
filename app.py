@@ -93,7 +93,22 @@ def initialize_app():
         refresh_engine()
 
 @app.get("/")
-def home(): return render_template("index.html", current_user=session.get("user_name"), current_email=session.get("user_email"))
+def home():
+    if not session.get("user_id"):
+        return redirect(url_for("login_page"))
+    return render_template("index.html", current_user=session.get("user_name"), current_email=session.get("user_email"))
+
+@app.get("/results")
+def results_page():
+    if not session.get("user_id"):
+        return redirect(url_for("login_page"))
+    return render_template("results.html", current_user=session.get("user_name"))
+
+@app.get("/stay-details")
+def stay_details_page():
+    if not session.get("user_id"):
+        return redirect(url_for("login_page"))
+    return render_template("stay_details.html", current_user=session.get("user_name"))
 
 @app.get("/signup")
 def signup_page():
@@ -131,7 +146,7 @@ def login_api():
 
 @app.post("/logout")
 def logout():
-    session.clear(); return redirect(url_for("home"))
+    session.clear(); return redirect(url_for("login_page"))
 
 @app.get("/api/health")
 def health():
@@ -248,6 +263,7 @@ def search_places():
 
 @app.post("/api/recommend")
 def recommend():
+    if not session.get("user_id"): return jsonify({"status":"error","message":"Please log in first."}),401
     data=request.get_json(silent=True) or {}
     mode=data.get("mode","destination_to_stay")
     city=(data.get("city") or "").strip()
@@ -278,6 +294,7 @@ def recommend():
 
 @app.post("/api/osm/import-city")
 def osm_import_city():
+    if not session.get("user_id"): return jsonify({"status":"error","message":"Please log in first."}),401
     data=request.get_json(silent=True) or {}; city=(data.get("city") or "").strip()
     if not city: return jsonify({"status":"error","message":"City is required."}),400
     try:

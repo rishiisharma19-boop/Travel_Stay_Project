@@ -1,0 +1,9 @@
+ROAMLY V12 - REFERENCE-MATCHED CLASSIC BLUE UI
+
+- Reworked the homepage visual hierarchy to match the supplied blue-and-white reference: compact navigation, coastal hero, two-row destination grid, centered three-mode planner and concise story section.
+- Preserved the existing planner form IDs, mode data attributes, autocomplete, adaptive follow-up container, recommendation submit flow, results section, map hooks and JavaScript files.
+- Restyled the planner controls, preference chips, buttons, destination cards and supporting sections for stronger contrast and clearer typography.
+- Updated the login/signup background to a mountain image with a stronger navy overlay; the form remains a solid white card for readable labels and inputs.
+- Added responsive layouts for tablet and mobile.
+
+No backend routes, recommendation calculations, API endpoints or client-side business logic were intentionally changed.

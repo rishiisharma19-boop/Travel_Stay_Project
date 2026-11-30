@@ -1,0 +1,11 @@
+ROAMLY V9 UPGRADE
+
+Includes all V8 data/database/calculation/frontend upgrades plus:
+- Sign-up and login pages with SQLite accounts and hashed passwords.
+- Post-authentication redirect to the three-mode trip planner.
+- Guest access remains available.
+- Expandable complete-trip recommendations with stay details and Booking.com redirects.
+- Ten distinct general destination images and new destination-specific image mappings.
+- Higher-contrast light-mode typography and refreshed color palette.
+
+This is a local project prototype. Configure ROAMLY_SECRET_KEY and add production security controls before public deployment.
