@@ -232,10 +232,16 @@ class TravelRecommendationEngine:
 
     def recommend_stays(self, city, property_type=None, preferences=None, purpose=None, attraction=None, radius_km=1, limit=10, travel_context=None):
         city_key = norm(city)
-        # State-level destinations (notably Goa) include every locality in that state.
+        # Curated destination aliases bridge familiar display names to the source catalogue.
+        # The historical source spells Kochi as "Cochin"; keep the UI name modern and readable.
+        city_aliases = {"kochi": "cochin"}
+        city_key = city_aliases.get(city_key, city_key)
         city_mask = self._city_norm.eq(city_key)
         state_mask = self._state_norm.eq(city_key)
         d = self.stays[city_mask | state_mask].copy()
+        if city_key == "srinagar" and "state" in d.columns:
+            state_norm = d["state"].map(norm)
+            d = d[state_norm.isin({"jammu kashmir", "jammu and kashmir"})].copy()
         if d.empty:return []
         effective=list(preferences or [])
         if norm(city) in {"ujjain","goa","varanasi","haridwar","ayodhya","mathura","vrindavan"}:

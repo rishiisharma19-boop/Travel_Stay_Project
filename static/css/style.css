@@ -578,3 +578,369 @@ body{background:#f5f8fd;color:#10264a;font-family:'DM Sans',sans-serif}
 .auth-card{justify-self:end;width:min(100%,470px);background:#fff!important;border:1px solid #e0e8f2!important;border-radius:20px!important;box-shadow:0 25px 75px rgba(0,18,45,.3)!important;backdrop-filter:none!important}.auth-card h2{color:#10264a!important}.auth-card>p,.auth-switch{color:#52647e!important}.auth-field{color:#203b5e!important}.auth-field input{color:#10264a!important;background:#fff!important;border:1px solid #cbd8e8!important}.auth-field input::placeholder{color:#8999ad}.auth-submit{background:#075fe8!important;box-shadow:0 8px 18px #075fe82e!important}.auth-top>a:last-child{background:#edf4ff!important;color:#075fe8!important}.auth-switch a{color:#075fe8!important}.auth-note{color:#74849a!important}
 @media(max-width:850px){.topbar{padding:0 18px}.main-nav{gap:15px;margin-left:4px}.theme-toggle .theme-label{display:none}.cinema-hero{height:290px;min-height:290px}.destination-mosaic{grid-template-rows:110px 110px}.mode-grid{grid-template-columns:1fr}.mode-card{min-height:80px}.form-grid{grid-template-columns:1fr}.pref-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.auth-page{grid-template-columns:1fr;padding:30px 20px;gap:24px}.auth-card{justify-self:center}.auth-copy h1{font-size:40px}}
 @media(max-width:560px){.topbar{height:60px}.main-nav{display:none}.header-actions{gap:6px}.account-link{min-width:62px;padding:8px 10px;font-size:11px}.cinema-hero{height:300px;min-height:300px;padding:25px 22px}.cinema-content h1{font-size:39px}.cinema-content p{font-size:14px}.editorial-head h2{font-size:22px}.destination-mosaic{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,105px);gap:8px}.destination-tile strong{font-size:15px;left:12px;bottom:10px}.section-head h2{font-size:23px}.planner{padding:18px 14px 28px}.discover-section{padding:20px 14px}.panel{padding:14px}.form-foot{flex-direction:column;align-items:stretch}.form-foot button{justify-content:space-between}.travel-story{grid-template-columns:1fr;padding:25px 18px}.story-image{height:190px}.auth-page{background-attachment:scroll}.auth-copy h1{font-size:34px}.auth-points{grid-template-columns:1fr;font-size:12px}}
+
+
+/* V13 usability pass: icon-safe planner cards, compact expandable recommendations,
+   consistent result-card sizing and a deeper, higher-contrast dark theme. */
+.mode-grid{align-items:stretch}
+.mode-card{
+  position:relative!important;
+  box-sizing:border-box!important;
+  padding:18px 18px 18px 76px!important;
+  min-height:112px!important;
+  display:flex!important;
+  flex-direction:column!important;
+  justify-content:center!important;
+  align-items:flex-start!important;
+  text-align:left!important;
+  overflow:hidden!important;
+}
+.mode-card .mode-icon{
+  position:absolute!important;
+  left:20px!important;
+  top:20px!important;
+  width:36px!important;
+  height:36px!important;
+  min-width:36px!important;
+  display:grid!important;
+  place-items:center!important;
+  border-radius:10px!important;
+  font-size:20px!important;
+  line-height:1!important;
+  z-index:2!important;
+  pointer-events:none!important;
+}
+.mode-card strong,.mode-card p{
+  position:relative!important;
+  z-index:1!important;
+  display:block!important;
+  width:100%!important;
+  max-width:100%!important;
+  margin-left:0!important;
+  padding-left:0!important;
+  overflow-wrap:anywhere!important;
+}
+.mode-card strong{font-size:15px!important;line-height:1.35!important;margin-top:0!important;margin-bottom:6px!important}
+.mode-card p{font-size:12px!important;line-height:1.5!important;margin-top:0!important;margin-bottom:0!important}
+
+/* All three recommendation modes share the same card geometry. */
+.results-grid{align-items:stretch!important;grid-auto-rows:1fr!important}
+.result-card{
+  display:flex!important;
+  flex-direction:column!important;
+  height:100%!important;
+  min-width:0!important;
+  overflow:hidden!important;
+}
+.result-card .card-visual{height:190px!important;min-height:190px!important;flex:0 0 190px!important}
+.result-card .card-body{
+  display:flex!important;
+  flex:1 1 auto!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  min-height:270px!important;
+  padding:17px!important;
+}
+.result-card .card-body h3{min-height:52px!important;display:-webkit-box!important;-webkit-line-clamp:2!important;-webkit-box-orient:vertical!important;overflow:hidden!important}
+.result-card .card-description{
+  min-height:42px!important;
+  max-height:42px!important;
+  overflow:hidden!important;
+  margin:5px 0 3px!important;
+  display:-webkit-box!important;
+  -webkit-line-clamp:2!important;
+  -webkit-box-orient:vertical!important;
+}
+.description-toggle{
+  align-self:flex-start!important;
+  border:0!important;
+  background:transparent!important;
+  color:#075fe8!important;
+  font:700 12px Manrope, sans-serif!important;
+  padding:5px 0!important;
+  margin:0 0 8px!important;
+  cursor:pointer!important;
+}
+.description-toggle span{font-size:15px;margin-left:4px}
+.card-full-description{
+  color:#40566f!important;
+  font-size:12px!important;
+  line-height:1.6!important;
+  padding:10px 12px!important;
+  margin:0 0 10px!important;
+  background:#f2f6fc!important;
+  border:1px solid #dce6f2!important;
+  border-radius:8px!important;
+  max-height:190px!important;
+  overflow:auto!important;
+}
+.card-meta{margin-top:auto!important;min-height:36px!important;padding-top:8px!important}
+.card-bottom{margin-top:10px!important;min-height:42px!important}
+.trip-stays{margin-top:8px!important}
+.trip-stay-descriptions p{font-size:11px!important;line-height:1.55!important;margin:8px 0!important;color:#40566f!important}
+.trip-stays ul{margin-bottom:8px!important}
+.result-card .score-info{flex:0 0 auto!important}
+
+/* Deep navy, not grey-blue. Hover and focus states brighten text rather than dim it. */
+:root[data-theme="dark"]{
+  --bg:#070f1b!important;
+  --ink:#f3f7ff!important;
+  --muted:#c2d0e2!important;
+  --line:#263b56!important;
+  --blue:#8ab8ff!important;
+}
+:root[data-theme="dark"] body,
+:root[data-theme="dark"] .journey-page{background:#070f1b!important;color:#f3f7ff!important}
+:root[data-theme="dark"] .topbar,
+:root[data-theme="dark"] footer{background:#091525!important;border-color:#1d3049!important}
+:root[data-theme="dark"] .planner,
+:root[data-theme="dark"] .discover-section,
+:root[data-theme="dark"] .stay-showcase{background:#0b192b!important}
+:root[data-theme="dark"] .mode-card,
+:root[data-theme="dark"] .panel,
+:root[data-theme="dark"] .result-card,
+:root[data-theme="dark"] .how-grid article,
+:root[data-theme="dark"] .journey-card,
+:root[data-theme="dark"] .stay-detail-card{
+  background:#10223a!important;
+  border-color:#294363!important;
+  color:#f3f7ff!important;
+}
+:root[data-theme="dark"] .mode-card strong,
+:root[data-theme="dark"] .panel-head h3,
+:root[data-theme="dark"] .card-body h3,
+:root[data-theme="dark"] .results-head h2,
+:root[data-theme="dark"] .journey-card h2,
+:root[data-theme="dark"] .stay-detail-copy h2{color:#f5f8ff!important}
+:root[data-theme="dark"] .mode-card p,
+:root[data-theme="dark"] .card-description,
+:root[data-theme="dark"] .journey-card p,
+:root[data-theme="dark"] .stay-detail-copy p,
+:root[data-theme="dark"] .trip-stay-descriptions p{color:#cbd8e9!important}
+:root[data-theme="dark"] .mode-card:hover,
+:root[data-theme="dark"] .mode-card:focus-visible{
+  background:#19385d!important;
+  border-color:#8ab8ff!important;
+}
+:root[data-theme="dark"] .mode-card:hover strong,
+:root[data-theme="dark"] .mode-card:focus-visible strong,
+:root[data-theme="dark"] .mode-card:hover p,
+:root[data-theme="dark"] .mode-card:focus-visible p{color:#fff!important}
+:root[data-theme="dark"] .mode-card.active{background:#17365c!important;border-color:#8ab8ff!important}
+:root[data-theme="dark"] .mode-card.active strong,
+:root[data-theme="dark"] .mode-card.active p{color:#fff!important}
+:root[data-theme="dark"] .description-toggle,
+:root[data-theme="dark"] .card-link{color:#9bc4ff!important}
+:root[data-theme="dark"] .card-full-description{
+  background:#09182a!important;
+  border-color:#355274!important;
+  color:#edf4ff!important;
+}
+:root[data-theme="dark"] .meta-pill{background:#1b3554!important;color:#e4efff!important}
+:root[data-theme="dark"] .score{background:#1d4777!important;color:#fff!important}
+:root[data-theme="dark"] .card-bottom,
+:root[data-theme="dark"] .trip-stays{border-color:#2b4564!important}
+:root[data-theme="dark"] .trip-stays ul{color:#d2def0!important}
+:root[data-theme="dark"] .description-toggle:hover,
+:root[data-theme="dark"] .card-link:hover{
+  color:#fff!important;
+  text-decoration:underline!important;
+  text-underline-offset:3px!important;
+}
+:root[data-theme="dark"] .field input,
+:root[data-theme="dark"] .field select,
+:root[data-theme="dark"] .followup-field input,
+:root[data-theme="dark"] .followup-field select{
+  background:#0b1a2d!important;color:#f4f8ff!important;border-color:#385575!important;
+}
+:root[data-theme="dark"] .field input::placeholder,
+:root[data-theme="dark"] .followup-field input::placeholder{color:#aebfd4!important;opacity:1!important}
+:root[data-theme="dark"] .pref-grid label{background:#122943!important;color:#eaf2ff!important;border-color:#355273!important}
+:root[data-theme="dark"] .pref-grid label:hover{background:#1d426b!important;color:#fff!important;border-color:#8ab8ff!important}
+:root[data-theme="dark"] .score-modal-panel{background:#0e2036!important;color:#f3f7ff!important;border-color:#355273!important}
+:root[data-theme="dark"] .score-modal-panel p,
+:root[data-theme="dark"] .score-modal-panel small{color:#d4e0f0!important}
+@media(max-width:850px){
+ .mode-card{padding-left:70px!important;min-height:100px!important}
+ .results-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:600px){
+ .mode-card{padding:14px 14px 14px 64px!important;min-height:90px!important}
+ .mode-card .mode-icon{left:14px!important;top:16px!important;width:32px!important;height:32px!important}
+ .results-grid{grid-template-columns:1fr!important}
+ .result-card .card-body{min-height:230px!important}
+}
+
+
+/* V14 precise recommendation preview: one-line excerpt, hover-revealed action. */
+.result-card .card-description{
+  display:block!important;
+  min-height:18px!important;
+  height:18px!important;
+  max-height:18px!important;
+  line-height:18px!important;
+  white-space:nowrap!important;
+  overflow:hidden!important;
+  text-overflow:ellipsis!important;
+  -webkit-line-clamp:unset!important;
+  -webkit-box-orient:unset!important;
+  margin:7px 0 0!important;
+  cursor:default!important;
+}
+.result-card .description-toggle{
+  display:inline-flex!important;
+  align-items:center!important;
+  gap:3px!important;
+  opacity:0!important;
+  visibility:hidden!important;
+  height:0!important;
+  min-height:0!important;
+  overflow:hidden!important;
+  padding:0!important;
+  margin:0!important;
+  transition:opacity .16s ease, visibility .16s ease, margin .16s ease!important;
+}
+.result-card .card-description:hover + .description-toggle,
+.result-card .description-toggle:hover,
+.result-card .description-toggle:focus-visible,
+.result-card .description-toggle[aria-expanded="true"]{
+  opacity:1!important;
+  visibility:visible!important;
+  height:auto!important;
+  min-height:20px!important;
+  overflow:visible!important;
+  padding:3px 0!important;
+  margin:2px 0 6px!important;
+}
+.result-card .card-full-description{
+  max-height:220px!important;
+  overflow-y:auto!important;
+  white-space:normal!important;
+  overflow-wrap:anywhere!important;
+}
+.result-card .card-description:hover{
+  text-decoration:underline dotted!important;
+  text-underline-offset:3px!important;
+}
+@media(hover:none){
+ .result-card .description-toggle{
+  opacity:1!important;visibility:visible!important;height:auto!important;
+  min-height:20px!important;padding:3px 0!important;margin:2px 0 6px!important;
+ }
+}
+:root[data-theme="dark"] .result-card .card-description{color:#d5e2f3!important}
+:root[data-theme="dark"] .result-card .description-toggle{color:#a9ceff!important}
+
+
+/* V15: reliable one-line recommendation copy with a stable hover-revealed action. */
+.result-card .description-preview-wrap{
+  position:relative!important;
+  display:flex!important;
+  align-items:center!important;
+  width:100%!important;
+  min-width:0!important;
+  height:25px!important;
+  min-height:25px!important;
+  margin:6px 0 8px!important;
+  overflow:visible!important;
+}
+.result-card .description-preview-wrap .card-description{
+  display:block!important;
+  flex:1 1 auto!important;
+  width:100%!important;
+  min-width:0!important;
+  height:20px!important;
+  min-height:20px!important;
+  max-height:20px!important;
+  margin:0!important;
+  padding:0!important;
+  line-height:20px!important;
+  white-space:nowrap!important;
+  overflow:hidden!important;
+  text-overflow:ellipsis!important;
+  -webkit-line-clamp:unset!important;
+  -webkit-box-orient:initial!important;
+}
+.result-card .description-preview-wrap .description-toggle{
+  position:absolute!important;
+  right:0!important;
+  top:0!important;
+  z-index:4!important;
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  width:auto!important;
+  height:24px!important;
+  min-height:24px!important;
+  padding:2px 7px!important;
+  margin:0!important;
+  border-radius:6px!important;
+  background:#eaf2ff!important;
+  color:#1457c8!important;
+  font-size:11px!important;
+  line-height:18px!important;
+  white-space:nowrap!important;
+  opacity:0!important;
+  visibility:hidden!important;
+  overflow:visible!important;
+  pointer-events:none!important;
+  box-shadow:0 0 0 5px rgba(255,255,255,.82)!important;
+}
+.result-card .description-preview-wrap:hover .description-toggle,
+.result-card .description-preview-wrap:focus-within .description-toggle,
+.result-card .description-preview-wrap .description-toggle[aria-expanded="true"]{
+  opacity:1!important;
+  visibility:visible!important;
+  pointer-events:auto!important;
+}
+.result-card .card-full-description{
+  display:block!important;
+  margin:0 0 10px!important;
+  padding:10px 12px!important;
+  max-height:220px!important;
+  overflow:auto!important;
+  white-space:normal!important;
+  line-height:1.55!important;
+}
+.result-card .card-full-description.hidden{display:none!important}
+.result-card .trip-stays.hidden{display:none!important}
+
+/* Complete-trip summary uses the same one-line hover control. */
+.result-card .description-preview-wrap .trip-details-toggle{right:0!important}
+
+/* Results landing page uses the same compact preview for every recommendation mode. */
+.journey-card .journey-description-wrap{position:relative;width:100%;margin:8px 0 12px}
+.journey-card .journey-description{
+  display:block!important;width:100%;height:22px;line-height:22px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0!important;
+}
+.journey-card .journey-description-toggle{
+  position:absolute;right:0;top:0;opacity:0;visibility:hidden;
+  border:0;border-radius:6px;padding:3px 8px;background:#eaf2ff;
+  color:#1457c8;font-weight:700;font-size:11px;cursor:pointer;
+  box-shadow:0 0 0 5px rgba(255,255,255,.85);
+}
+.journey-card .journey-description-wrap:hover .journey-description-toggle,
+.journey-card .journey-description-wrap:focus-within .journey-description-toggle{
+  opacity:1;visibility:visible;
+}
+.journey-card .journey-full-description{
+  margin-top:8px;padding:10px 12px;border-radius:8px;
+  background:#edf3fb;color:#31445d;font-size:12px;line-height:1.55;
+  max-height:180px;overflow:auto;
+}
+.journey-card .journey-full-description[hidden]{display:none!important}
+:root[data-theme="dark"] .result-card .description-preview-wrap .description-toggle,
+:root[data-theme="dark"] .journey-card .journey-description-toggle{
+  background:#254b78!important;color:#f5f9ff!important;
+  box-shadow:0 0 0 5px #10223a!important;
+}
+:root[data-theme="dark"] .journey-card .journey-full-description{
+  background:#09182a!important;color:#edf4ff!important;border:1px solid #355274;
+}
+@media(hover:none){
+ .result-card .description-preview-wrap .description-toggle,
+ .journey-card .journey-description-toggle{
+  opacity:1!important;visibility:visible!important;pointer-events:auto!important;
+ }
+}

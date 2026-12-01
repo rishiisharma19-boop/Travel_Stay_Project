@@ -1,0 +1,13 @@
+ROAMLY V15 – RECOMMENDATION TEXT LAYOUT FIX
+
+- Rebuilt recommendation description markup around a dedicated preview wrapper.
+- Preview is forced to one line with ellipsis.
+- View more appears when hovering the entire preview wrapper, and remains visible while moving the pointer onto the button.
+- Clicking View more reveals the full text for that individual card; View less collapses it.
+- Touch devices show the action without hover.
+- Applied to stay, destination and complete-trip recommendation cards.
+- Applied the same compact expandable description on the secondary results page.
+- Added CSS/JS cache-busting query strings to prevent old V14 assets being reused.
+- Dark-mode button and expanded-description contrast included.
+
+Validation: JavaScript syntax, Python syntax and SQLite integrity checked. Browser end-to-end test not available in this environment.

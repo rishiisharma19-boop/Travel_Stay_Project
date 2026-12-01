@@ -90,3 +90,30 @@ Use the theme control in the top navigation to switch between light and dark mod
 - Improved light-mode text contrast, surface colors and account navigation.
 
 **Security note:** Set a strong `ROAMLY_SECRET_KEY` environment variable before exposing the app beyond local development. Do not use the prototype account system as production authentication without HTTPS, CSRF protection, email verification, rate limiting and account recovery.
+
+
+ROAMLY V13 – RECOMMENDATION UX, DESTINATION ALIASES & DARK MODE
+
+CHANGES
+1. Planner mode cards now reserve a fixed icon column so icons cannot overlap their titles or descriptions.
+2. Discovery shortcuts route:
+   - Meghalaya -> Shillong
+   - Kerala -> Kochi (catalogue alias maps Kochi to source spelling Cochin)
+   - Kashmir -> Srinagar (restricted to Jammu & Kashmir records)
+   - The other five shortcuts continue to their named destination.
+3. Recommendation descriptions are collapsed by default in all three modes. Each card has its own View more / View less control.
+4. Result cards use consistent image height, body layout and equal-height grid rows across all modes.
+5. Dark mode now uses a deeper navy palette with brighter body text, clearer hover/focus states and stronger link contrast.
+6. Added contextual fallback image aliases for Kochi, Cochin, Shillong and Srinagar.
+
+DATA / RECOMMENDATION CHECKS
+The bundled SQLite snapshot was tested with the recommendation engine:
+- Destination -> Stay: 5 stays returned for each of the 8 featured shortcuts.
+- Stay Preference -> Destination: all 8 destination groups exist in the full ranked candidate pool and have matching stays.
+- Complete Trip: all 8 destination groups exist in the full ranked candidate pool and each group contains recommended stays.
+
+Destination targets tested:
+Manali, Goa (state-wide inventory), Ooty, Shillong, Jaipur, Kochi (source city alias: Cochin), Udaipur, Srinagar (Jammu & Kashmir).
+
+DATA LIMITATION
+The accommodation source is historical sample data. These checks establish matching records in the bundled database, not live room availability, current prices or verified current hotel operations. Displayed fallback images are illustrative, not verified property photographs.
