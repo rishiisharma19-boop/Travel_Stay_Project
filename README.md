@@ -1,33 +1,109 @@
-# Roamly V9 Complete Upgrade (from V7)
+# Roamly V16
 
-This is the **complete Roamly project**, not a small patch. It consolidates the V7 project with the data/database repair, recommendation-engine performance and scoring updates, safer CSV importer, OpenStreetMap service fixes, and the refreshed responsive frontend with light/dark mode.
+Roamly is a Flask-based travel and accommodation recommendation project. It helps a user explore destinations, find stays near a selected place, and plan a complete trip using preferences such as travel purpose, destination type, region and companions.
 
-## What is included
+This V16 version focuses on making the source code easier for a student to read, understand and explain during a project viva. The recommendation approach, Flask routes, database fields, page behaviour and V15 design are kept the same.
 
-- Complete Flask application and Windows launcher (`START_ROAMLY.bat`).
-- Repaired SQLite database (`travel_stay.db`) with the existing stay catalogue, expanded destination mappings, and the `places` / `stay_place_distances` tables.
-- Optimised recommendation engine with explainable weighted fit scoring, missing-data-aware score normalisation, cached TF-IDF features, and shared scoring work across trip modes.
-- Safer incremental CSV importer and database repair utility.
-- OpenStreetMap import service and its cache directory.
-- Updated frontend: adaptive questions, destination suggestions, results and refinement UI, map support, responsive layout, visual polish, and persistent light/dark theme toggle.
-- V9 account onboarding with sign-up/login, hashed passwords and a redirect to the three-mode trip planner. Guest access remains available.
-- Complete Trip result cards expand to reveal recommended stay details and Booking.com search links.
-- Ten distinct general destination images plus dedicated imagery/mappings for more Indian destinations.
-- Improved light-mode text contrast and surface colors.
-- Raw and processed datasets needed by the project.
+## Main features
 
-## Install from V7
+- Three recommendation modes:
+  1. **Destination to Stay:** choose a destination and find accommodation matches.
+  2. **Stay Preference to Destination:** describe the kind of stay or trip you want and discover destinations.
+  3. **Complete Trip:** get destination ideas with a shortlist of matching stays.
+- Sign-up and login using password hashes.
+- Adaptive follow-up questions for destinations such as Ujjain, Goa and Ooty.
+- Destination and nearby-place suggestions.
+- OpenStreetMap support for nearby places and accommodation records.
+- Explainable weighted recommendation scores.
+- Light and dark themes.
+- Responsive pages for the planner, results and stay details.
+- Destination fallback images and property-specific images when the database has them.
 
-**Recommended: keep your V7 folder as a backup and extract this ZIP into a new folder.** This is a full project package, so you do not need to apply any earlier V2-V7 upgrade ZIPs or copy files individually.
+## Technology used
 
-1. Stop the currently running Roamly server (`Ctrl+C`).
-2. Keep your existing V7 folder unchanged as a rollback copy.
-3. Create a new folder, for example `Roamly_V9`, and extract the entire ZIP into it. The `app.py`, `travel_stay.db`, `templates`, `static`, `services`, `scripts`, and `data` items should be directly inside this folder, not inside an extra nested folder.
-4. On Windows, double-click `START_ROAMLY.bat`.
-5. The launcher creates `.venv` if needed, installs `requirements.txt`, and starts Flask.
-6. Open `http://127.0.0.1:5000` in your browser.
+| Part | Technology |
+| --- | --- |
+| Backend | Python and Flask |
+| Database | SQLite |
+| Data handling | pandas and NumPy |
+| Text matching | TF-IDF and cosine similarity from scikit-learn |
+| Frontend | HTML, CSS and JavaScript |
+| Nearby places | OpenStreetMap, Nominatim and Overpass |
 
-Alternatively, from PowerShell in the extracted project folder:
+## Project structure
+
+```text
+Travel_Stay_Project/
+│
+├── app.py
+├── recommendation_engine.py
+├── travel_stay.db              # Keep your existing V15 database here
+├── requirements.txt
+├── requirements-ml.txt         # Optional semantic-search package
+├── START_ROAMLY.bat
+│
+├── services/
+│   └── osm_service.py
+│
+├── scripts/
+│   ├── preprocess.py
+│   ├── import_stays.py
+│   └── repair_database.py
+│
+├── templates/
+│   ├── index.html
+│   ├── results.html
+│   ├── signup.html
+│   └── stay_details.html
+│
+├── static/
+│   ├── css/
+│   │   └── style.css
+│   ├── js/
+│   │   ├── app.js
+│   │   ├── results.js
+│   │   ├── stay-details.js
+│   │   └── journey-theme.js
+│   └── images/
+│       └── fallback/
+│
+└── data/
+    ├── raw/
+    ├── processed/
+    └── osm_cache/
+```
+
+## Run the project on Windows
+
+### 1. Check the database file
+
+The application expects a file named `travel_stay.db` in the main project folder.
+
+The database is excluded from Git using `.gitignore`, so it may not appear when you clone the repository. Copy your existing V15 `travel_stay.db` backup into the project root. Keep another backup in a safe location.
+
+Do not run the preprocessing script to create the live database during normal setup. It is a separate data-preparation script and writes to `travel_stay_preprocessed.db`.
+
+### 2. Start Roamly
+
+Double-click:
+
+```text
+START_ROAMLY.bat
+```
+
+The launcher creates a `.venv` folder, installs the packages from `requirements.txt` if needed, and starts Flask.
+
+### 3. Open the application
+
+Visit:
+
+```text
+http://127.0.0.1:5000
+```
+
+### Run manually from PowerShell
+
+Open PowerShell in the project folder and run:
 
 ```powershell
 py -m venv .venv
@@ -36,84 +112,91 @@ py -m venv .venv
 .\.venv\Scripts\python.exe app.py
 ```
 
-Then visit `http://127.0.0.1:5000`.
+## How the recommendation system works
 
-## Database status
+Roamly uses a combination of text matching and structured information.
 
-The included database has been integrity-checked. It contains 5,392 stay records, 1,601 destination records, 12 curated place records, and the `stay_place_distances` table. 5,369 stays are linked to a destination; 23 remain unmapped because the source data does not provide enough safe location information to assign them reliably. The repair script is included at `scripts/repair_database.py` for maintenance, but **do not run it as part of normal startup**. The supplied database is already repaired.
+1. The recommendation engine reads stays, destinations and nearby places from SQLite.
+2. It combines useful text fields such as property name, type, description, facilities, city and address.
+3. TF-IDF converts the text into numbers that can be compared.
+4. Cosine similarity measures how closely the property text matches the user's search.
+5. Other factors, such as distance, property type, review rating, amenities and review count, are added when the data is available.
+6. The weighted score is calculated using only the factors that have usable information for that property.
+7. Results are sorted by the final score. When a nearby place is selected, distance is also used to help order stays.
 
-## Adding more stays
+The recommendation weights are defined near the top of `recommendation_engine.py`. Their total is 100:
 
-Place a CSV such as `data/raw/new_stays.csv` in the project. Minimum columns: `property_name,city`. Recommended columns:
+| Factor | Weight |
+| --- | ---: |
+| Location and proximity | 30 |
+| Preference match | 25 |
+| Property type | 15 |
+| Guest rating | 15 |
+| Requested amenities | 10 |
+| Review confidence | 5 |
 
-`property_name,city,state,country,property_type,hotel_stars,review_rating,review_count,hotel_description,hotel_facilities,latitude,longitude,address,pageurl,image_url`
+The score is a relative fit ranking based on the available dataset information. It is not a probability that a guest will enjoy the property.
 
-Run:
+## Useful scripts
+
+These scripts are for data maintenance. They are not part of normal application startup.
+
+### Prepare the original dataset
+
+```powershell
+.\.venv\Scripts\python.exe scripts/preprocess.py
+```
+
+This reads the raw accommodation sample and city reference file, cleans the data, and creates a separate preprocessed database and CSV files. It does not write to the live `travel_stay.db` file.
+
+### Add new accommodation records
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/import_stays.py data/raw/new_stays.csv
 ```
 
-The importer matches using normalized location fields, only uses city-only matching when the match is unique, avoids duplicate properties, and leaves uncertain location mappings unresolved rather than guessing. Restart Flask after importing so the in-memory recommendation features reload.
+The importer tries to match a city using city, state and country. It avoids duplicate records and leaves uncertain location matches unresolved instead of guessing.
 
-Do not rerun preprocessing just to add properties. The preprocessing script rebuilds the database from the original source dataset. Use the incremental importer above for additions.
+### Repair missing database mappings
+
+```powershell
+.\.venv\Scripts\python.exe scripts/repair_database.py
+```
+
+The repair script creates a backup before making database changes. Run it only when you have a specific database repair task.
 
 ## Optional semantic matching
 
-The default TF-IDF recommendation path works without the optional semantic model. To enable semantic matching, run:
+The default recommendation engine uses TF-IDF. A Sentence Transformer model is optional.
+
+To install it:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-ml.txt
 ```
 
-The first semantic-model use downloads `sentence-transformers/all-MiniLM-L6-v2` and requires an internet connection. If the package or model is unavailable, the app falls back to TF-IDF.
+Then enable it before starting Flask:
+
+```powershell
+$env:ROAMLY_ENABLE_SEMANTIC = "1"
+.\.venv\Scripts\python.exe app.py
+```
+
+When the optional model is unavailable, the application falls back to TF-IDF.
 
 ## Important data limitations
 
-- The Booking.com sample is historical (crawl date 2016), not current inventory.
-- The source does not contain reliable nightly prices. Roamly does not promise live prices or room availability and does not complete bookings.
-- OpenStreetMap coverage is community-maintained and may be incomplete. OSM imports require an internet connection and user-triggered requests.
-- Distances used for proximity scoring are straight-line distances, not road or walking routes.
-- Some source property types are coded values, so property-type matching is a soft ranking preference rather than a guaranteed strict filter.
-- Fallback accommodation artwork is illustrative, not a photograph of the named property. A verified property `image_url` takes priority when available.
+- The accommodation source is a historical sample with a crawl date of 2016-09-01.
+- The dataset does not contain a reliable nightly price field.
+- Recommendations do not show live hotel prices or confirm live room availability.
+- Booking.com links open a search for the property and location. The user must confirm the exact listing and current details on Booking.com.
+- Distances shown by the recommendation engine are straight-line estimates, not walking or driving distances.
+- OpenStreetMap imports depend on public service availability and usage limits.
 
-## Theme and interface
+## Security note
 
-Use the theme control in the top navigation to switch between light and dark mode. The selected theme is saved in the browser and restored on the next visit. On first visit, Roamly follows the operating system theme preference.
+For local development, Flask has a fallback secret key so the project can start without extra configuration. Before deploying the application publicly, set a private `ROAMLY_SECRET_KEY` environment variable and do not commit it to GitHub.
 
+## V16 code style
 
-## V9 experience updates
-- Added `/signup` and `/login` account pages. New accounts are stored in SQLite with Werkzeug password hashes; email verification and password recovery are not configured, so this is a local prototype account flow.
-- After sign-up or login, users land on the main planner and can choose one of the three recommendation modes. Guest access remains available.
-- Complete Trip results now expand to show full stay cards, including property details and the same Booking.com search redirect used by stay recommendations.
-- Replaced the ten general fallback images with distinct generated destination scenes and added destination-specific image mappings for Jaipur, Jaisalmer, Meghalaya, Shimla, Varanasi, Kerala, Rishikesh and Manali. Images are illustrative, not verified property photographs.
-- Improved light-mode text contrast, surface colors and account navigation.
-
-**Security note:** Set a strong `ROAMLY_SECRET_KEY` environment variable before exposing the app beyond local development. Do not use the prototype account system as production authentication without HTTPS, CSRF protection, email verification, rate limiting and account recovery.
-
-
-ROAMLY V13 – RECOMMENDATION UX, DESTINATION ALIASES & DARK MODE
-
-CHANGES
-1. Planner mode cards now reserve a fixed icon column so icons cannot overlap their titles or descriptions.
-2. Discovery shortcuts route:
-   - Meghalaya -> Shillong
-   - Kerala -> Kochi (catalogue alias maps Kochi to source spelling Cochin)
-   - Kashmir -> Srinagar (restricted to Jammu & Kashmir records)
-   - The other five shortcuts continue to their named destination.
-3. Recommendation descriptions are collapsed by default in all three modes. Each card has its own View more / View less control.
-4. Result cards use consistent image height, body layout and equal-height grid rows across all modes.
-5. Dark mode now uses a deeper navy palette with brighter body text, clearer hover/focus states and stronger link contrast.
-6. Added contextual fallback image aliases for Kochi, Cochin, Shillong and Srinagar.
-
-DATA / RECOMMENDATION CHECKS
-The bundled SQLite snapshot was tested with the recommendation engine:
-- Destination -> Stay: 5 stays returned for each of the 8 featured shortcuts.
-- Stay Preference -> Destination: all 8 destination groups exist in the full ranked candidate pool and have matching stays.
-- Complete Trip: all 8 destination groups exist in the full ranked candidate pool and each group contains recommended stays.
-
-Destination targets tested:
-Manali, Goa (state-wide inventory), Ooty, Shillong, Jaipur, Kochi (source city alias: Cochin), Udaipur, Srinagar (Jammu & Kashmir).
-
-DATA LIMITATION
-The accommodation source is historical sample data. These checks establish matching records in the bundled database, not live room availability, current prices or verified current hotel operations. Displayed fallback images are illustrative, not verified property photographs.
+The code uses descriptive variable and function names, separate imports, normal indentation, small helper functions where practical, and comments for the important processing steps. The aim is to keep the implementation understandable without adding unnecessary frameworks or changing the project's basic design.

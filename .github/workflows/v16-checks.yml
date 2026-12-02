@@ -1,0 +1,39 @@
+name: V16 source checks
+
+on:
+  push:
+    branches:
+      - v16-student-refactor
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  syntax-check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the project
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check Python syntax
+        run: |
+          python -m compileall -q app.py recommendation_engine.py services scripts
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check static/js/app.js
+          node --check static/js/results.js
+          node --check static/js/stay-details.js
+          node --check static/js/journey-theme.js

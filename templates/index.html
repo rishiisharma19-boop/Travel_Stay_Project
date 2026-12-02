@@ -1,23 +1,86 @@
 <!DOCTYPE html>
-<html lang="en"><head>
+<html lang="en">
+    <head>
+
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f7f9fc" id="theme-color-meta">
 <title>Roamly | Travel & Stay Assistant</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=15">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=16">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <style>
 .followups{margin:20px 0 8px;padding:18px;border:1px solid #e6ebf2;border-radius:16px;background:#fbfcfe}.followups h4{margin:0 0 14px}.followup-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.followup-field label{display:block;font-size:13px;font-weight:700;margin-bottom:7px}.followup-field select,.followup-field input{width:100%;padding:12px;border:1px solid #dce3ed;border-radius:10px;background:white;font:inherit}.context-note{font-size:12px;color:#667085;margin:10px 0 0}.map-wrap{margin:22px 0;border:1px solid #e5eaf1;border-radius:16px;overflow:hidden}.map-wrap h3{padding:14px 18px;margin:0}.map{height:380px}.map-credit{font-size:11px;color:#667085;padding:7px 12px}.distance-note{font-size:12px;color:#667085;margin-top:8px}.osm-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}.osm-tools button{border:1px solid #d8e1ec;border-radius:10px;padding:9px 13px;background:white;cursor:pointer}.osm-tools small{color:#667085}.place-suggestions{position:relative;z-index:30;max-height:220px;overflow:auto;background:#fff;border:1px solid #e1e7ef;border-radius:10px;box-shadow:0 12px 28px rgba(20,35,55,.12);margin-top:6px}.place-suggestions.hidden{display:none}.followup-field{position:relative}.place-suggestions .suggestion-item{width:100%;display:flex;flex-direction:column;text-align:left;padding:10px 12px;border:0;border-bottom:1px solid #edf0f4;background:#fff;cursor:pointer}.place-suggestions .suggestion-item:hover{background:#f4f8fb}.place-suggestions small{color:#748094;margin-top:3px}
-</style></head><body>
-<header class="topbar"><a class="brand" href="/"><span class="brand-mark">r</span><span>roamly<span class="brand-dot">.</span></span></a><nav class="main-nav"><a href="#discover">Discover</a><a href="#planner">Plan a trip</a><a href="#how">How it works</a></nav><div class="header-actions"><div class="account-actions">{% if current_user %}<span class="welcome-user">Hi, {{ current_user|e }}</span><form action="/logout" method="post"><button class="account-link" type="submit">Log out</button></form>{% else %}<a class="account-link" href="/login">Log in</a><a class="account-link account-primary" href="/signup">Sign up</a>{% endif %}</div><div class="top-status"><i></i>Your trip, thoughtfully matched</div><button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch theme"><span class="theme-icon" aria-hidden="true">☾</span><span class="theme-label">Dark mode</span></button></div></header>
-<main>
-<section class="cinema-hero" id="top">
-<div class="cinema-backdrop" role="img" aria-label="A cinematic view of a tropical coastline"><div class="cinema-shade"></div></div>
-<div class="cinema-content"><div class="cinema-kicker"><span></span> THE ART OF GETTING AWAY</div><h1>The world is yours<br>to <em>discover.</em></h1><p>Find destinations and stays that match the way you love to travel.</p><div class="cinema-actions"><a class="cinema-cta" href="#planner">Start exploring <b>↗</b></a><a class="cinema-secondary" href="#discover">Wander through Roamly <span>↓</span></a></div></div>
-<div class="cinema-bottom"><span>CURATED FOR YOUR KIND OF JOURNEY</span><span>01 / 03 &nbsp; INDIA, YOUR WAY</span></div><a class="scroll-cue" href="#discover" aria-label="Scroll to discover"><i></i> SCROLL TO EXPLORE</a>
-</section>
-<section class="discover-section" id="discover"><div class="editorial-head"><div><div class="eyebrow">A WORLD OF POSSIBILITIES</div><h2>Somewhere is <em>calling.</em></h2></div><p>From slow mornings in the hills to salt-air evenings by the sea, find a place that feels like yours.</p></div>
-<div class="destination-mosaic">
+</style>
+    </head>
+    <body>
+
+        <header class="topbar">
+<a class="brand" href="/"><span class="brand-mark">r</span><span>roamly<span class="brand-dot">.</span></span></a>
+            <nav class="main-nav">
+<a href="#discover">Discover</a><a href="#planner">Plan a trip</a><a href="#how">How it works</a>
+            </nav>
+            <div class="header-actions">
+                <div class="account-actions">
+{% if current_user %}<span class="welcome-user">Hi, {{ current_user|e }}</span>
+                    <form action="/logout" method="post">
+<button class="account-link" type="submit">Log out</button>
+                    </form>
+{% else %}<a class="account-link" href="/login">Log in</a><a class="account-link account-primary" href="/signup">Sign up</a>{% endif %}
+                </div>
+                <div class="top-status">
+<i></i>Your trip, thoughtfully matched
+                </div>
+<button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch theme"><span class="theme-icon" aria-hidden="true">☾</span><span class="theme-label">Dark mode</span></button>
+            </div>
+        </header>
+
+        <main>
+
+            <section class="cinema-hero" id="top">
+
+                <div class="cinema-backdrop" role="img" aria-label="A cinematic view of a tropical coastline">
+                    <div class="cinema-shade">
+                    </div>
+                </div>
+
+                <div class="cinema-content">
+                    <div class="cinema-kicker">
+<span></span> THE ART OF GETTING AWAY
+                    </div>
+                    <h1>
+The world is yours<br>to <em>discover.</em>
+                    </h1>
+                    <p>
+Find destinations and stays that match the way you love to travel.
+                    </p>
+                    <div class="cinema-actions">
+<a class="cinema-cta" href="#planner">Start exploring <b>↗</b></a><a class="cinema-secondary" href="#discover">Wander through Roamly <span>↓</span></a>
+                    </div>
+                </div>
+
+                <div class="cinema-bottom">
+<span>CURATED FOR YOUR KIND OF JOURNEY</span><span>01 / 03 &nbsp; INDIA, YOUR WAY</span>
+                </div>
+<a class="scroll-cue" href="#discover" aria-label="Scroll to discover"><i></i> SCROLL TO EXPLORE</a>
+            </section>
+
+            <section class="discover-section" id="discover">
+                <div class="editorial-head">
+                    <div>
+                        <div class="eyebrow">
+A WORLD OF POSSIBILITIES
+                        </div>
+                        <h2>
+Somewhere is <em>calling.</em>
+                        </h2>
+                    </div>
+                    <p>
+From slow mornings in the hills to salt-air evenings by the sea, find a place that feels like yours.
+                    </p>
+                </div>
+
+                <div class="destination-mosaic">
+
 <a class="destination-tile tile-manali" href="#planner" data-destination="Manali"><img src="/static/images/fallback/manali/manali_1.webp" alt="Mountain scenery in Manali"><span class="tile-index">01 / HIMALAYAS</span><strong>Manali</strong><small>Mountain air, endless trails</small><i>↗</i></a>
 <a class="destination-tile tile-goa" href="#planner" data-destination="Goa"><img src="/static/images/fallback/goa_coast/goa_coast_1.webp" alt="Goa coastline"><span class="tile-index">02 / THE COAST</span><strong>Goa</strong><small>Find your own rhythm</small><i>↗</i></a>
 <a class="destination-tile tile-ooty" href="#planner" data-destination="Ooty"><img src="/static/images/fallback/ooty/ooty_1.webp" alt="Ooty hill landscape"><span class="tile-index">03 / NILGIRIS</span><strong>Ooty</strong><small>Quiet mornings in the blue hills</small><i>↗</i></a>
@@ -26,19 +89,267 @@
 <a class="destination-tile tile-kerala" href="#planner" data-destination="Kochi"><img src="/static/images/fallback/kerala/kerala_1.webp" alt="Kerala backwaters"><span class="tile-index">06 / THE BACKWATERS</span><strong>Kerala</strong><small>Let the day drift by</small><i>↗</i></a>
 <a class="destination-tile tile-udaipur" href="#planner" data-destination="Udaipur"><img src="/static/images/fallback/general/general_2.webp" alt="Travel landscape inspiration"><span class="tile-index">07 / THE LAKES</span><strong>Udaipur</strong><small>Romance in the old city</small><i>↗</i></a>
 <a class="destination-tile tile-kashmir" href="#planner" data-destination="Srinagar"><img src="/static/images/fallback/general/general_7.webp" alt="Mountain travel inspiration"><span class="tile-index">08 / THE VALLEY</span><strong>Kashmir</strong><small>A slower kind of wonder</small><i>↗</i></a>
-</div></section>
-<section class="planner" id="planner"><div class="planner-intro-band"><div><span class="eyebrow">YOUR JOURNEY, YOUR RULES</span><h2>Three ways to find<br><em>your somewhere.</em></h2></div><p>Start with a place, a feeling, or leave the whole journey to us. Roamly shapes the search around you.</p></div><div class="section-head"><div><div class="eyebrow">LET'S PLAN SOMETHING GOOD</div><h2>Where would you like to begin?</h2><p>Choose a planning style. Your follow-up questions will adapt as you answer.</p></div><span class="step">01 <small>/ 02</small></span></div>
-<div class="mode-grid" role="tablist"><button class="mode-card active" data-mode="destination_to_stay"><span class="mode-icon">⌖</span><small>01</small><strong>I know my destination</strong><p>Find stays that fit the place and your preferences.</p></button><button class="mode-card" data-mode="stay_to_destination"><span class="mode-icon">⌂</span><small>02</small><strong>Help me choose a place</strong><p>Start with the kind of stay you want, then discover destinations.</p></button><button class="mode-card" data-mode="complete_trip"><span class="mode-icon">✧</span><small>03</small><strong>Plan the whole trip</strong><p>Get destination ideas and matching stays together.</p></button></div>
-<div class="panel"><div class="panel-head"><div><label class="eyebrow">YOUR TRIP PREFERENCES</label><h3 id="form-title">First, choose your destination</h3></div><span class="required-note"><b>*</b> Required where shown</span></div>
-<form id="recommend-form"><div class="form-grid"><div class="field" id="destination-field"><label for="city-input">Destination <b>*</b></label><div class="input-wrap"><span>⌖</span><input id="city-input" placeholder="Search a city, e.g. Ujjain" autocomplete="off"><span class="chevron">⌄</span></div><div id="destination-suggestions" class="suggestions hidden"></div><small>Choose a destination from the suggestions.</small></div>
-<div class="field"><label for="property-type">Type of stay</label><div class="select-wrap"><select id="property-type"><option value="">Any type of stay</option><option value="hotel">Hotel</option><option value="resort">Resort</option><option value="guest house">Guest house</option><option value="homestay">Homestay</option><option value="hostel">Hostel</option><option value="apartment">Apartment</option><option value="villa">Villa</option></select></div></div></div>
-<div id="followups" class="followups hidden"><h4>A little more about this trip</h4><div id="followup-fields" class="followup-grid"></div><p id="context-note" class="context-note"></p></div>
-<div class="prefs"><div class="prefs-head"><div><label>Your must-haves & nice-to-haves</label><small>Choose as many as you like.</small></div><span>OPTIONAL</span></div><div class="pref-grid"><label><input type="checkbox" value="mountain view"><i></i>⛰ &nbsp; Mountain views</label><label><input type="checkbox" value="wifi"><i></i>⌁ &nbsp; Wi-Fi</label><label><input type="checkbox" value="parking"><i></i>▣ &nbsp; Parking</label><label><input type="checkbox" value="restaurant"><i></i>♨ &nbsp; Restaurant</label><label><input type="checkbox" value="swimming pool"><i></i>◉ &nbsp; Swimming pool</label><label><input type="checkbox" value="air conditioning"><i></i>❄ &nbsp; Air conditioning</label><label><input type="checkbox" value="family friendly"><i></i>♡ &nbsp; Family friendly</label><label><input type="checkbox" value="nature"><i></i>✿ &nbsp; Nature & outdoors</label></div></div>
-<div class="form-foot"><p>✦ Recommendations use your answers, available property details and mapped nearby places.</p><button id="submit-button" type="submit"><span>Find my recommendations</span><b>→</b></button></div><div id="form-error" class="error hidden" role="alert"></div></form>
-<div class="osm-tools"><button type="button" id="import-osm">Refresh OpenStreetMap data for this city</button><small>Imports cached city POIs and mapped accommodation records. Only run when needed.</small></div></div></section>
-<section class="results hidden" id="results-section"><div class="results-head"><div><div class="eyebrow">YOUR MATCHES</div><h2 id="results-title">Recommendations for you</h2><p id="results-subtitle"></p></div><button id="edit-search" class="edit">↶ &nbsp; Edit preferences</button></div><div id="results-container" class="results-grid"></div><div id="map-wrap" class="map-wrap hidden"><h3>Stays and nearby places</h3><div id="results-map" class="map"></div><div class="map-credit">Map data © OpenStreetMap contributors. Distances shown are straight-line estimates, not walking or driving routes.</div></div><section class="refine-panel" id="refine-panel" aria-labelledby="refine-title"><div class="refine-copy"><div class="eyebrow">TUNE YOUR RESULTS</div><h3 id="refine-title">Want a different set of recommendations?</h3><p>Change one or more trip details. Roamly will keep your other answers and generate a fresh set.</p></div><div id="refine-fields" class="refine-grid"></div><div class="refine-actions"><span id="refine-status" aria-live="polite">Your current answers are retained unless you change them.</span><button type="button" id="regenerate-button">Generate new recommendations <b>→</b></button></div></section><p class="data-note">The original accommodation sample is historical (2016). OSM records are community-maintained and coverage varies. Property-specific photographs are shown only when a verified image URL is available. Otherwise, cards use clearly labelled AI-generated illustrative images, not photographs of the listed property. These recommendations do not represent live prices, room availability or confirmed bookings. Verify details with the property before booking.</p></section>
-<section class="travel-story" id="experience"><div class="story-image"><img src="/static/images/fallback/rishikesh/rishikesh_1.webp" alt="A peaceful riverside travel scene"><span>THE ROAMLY APPROACH · 01</span></div><div class="story-copy"><div class="eyebrow">MORE THAN A SEARCH</div><h2>Not just where to go.<br><em>How you want to feel.</em></h2><p>Every traveller has a different version of a perfect trip. Tell us what matters, and Roamly brings destinations and stays closer to your kind of journey.</p><div class="story-points"><span><b>01</b> Your pace, your priorities</span><span><b>02</b> Stays that fit the story</span><span><b>03</b> A clearer way to choose</span></div></div></section>
-<section class="stay-showcase"><div class="stay-showcase-copy"><div class="eyebrow">THE PLACE YOU COME BACK TO</div><h2>Find a stay that<br><em>feels right.</em></h2><p>From a tucked-away homestay to a hillside escape, compare options through the details that matter to you.</p><a href="#planner" class="text-link">Find your stay <b>↗</b></a></div><div class="stay-showcase-image"><img src="/static/images/indian_hotel_room.webp" alt="A welcoming hotel room"><div class="image-caption"><span>STAY A LITTLE LONGER</span><b>Make room for the moment.</b></div></div></section>
-<section class="how premium-how" id="how"><div class="eyebrow">A LITTLE CLARITY GOES A LONG WAY</div><h2>Good trips start with<br><span>the right kind of match.</span></h2><div class="how-grid"><article><b>01</b><h3>Tell us what matters</h3><p>Choose a destination or begin with the kind of stay you want.</p></article><article><b>02</b><h3>We find the fit</h3><p>Roamly adapts its questions and compares stay features, ratings and proximity to selected places.</p></article><article><b>03</b><h3>Explore your matches</h3><p>Review suggestions, inspect the map and verify property details before booking.</p></article></div></section>
-</main><section class="final-invite"><div class="final-invite-photo"></div><div><div class="eyebrow">YOUR NEXT STORY IS OUT THERE</div><h2>Go where you<br><em>feel most alive.</em></h2><a class="cinema-cta" href="#planner">Plan your escape <b>↗</b></a></div></section><footer><a class="brand" href="#"><span class="brand-mark">r</span><span>roamly<span class="brand-dot">.</span></span></a><span>Thoughtful matches for your next getaway.</span><span>Built with curiosity ✦</span></footer>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script><script src="{{ url_for('static', filename='js/app.js') }}?v=15"></script></body></html>
+                </div>
+            </section>
+
+            <section class="planner" id="planner">
+                <div class="planner-intro-band">
+                    <div>
+<span class="eyebrow">YOUR JOURNEY, YOUR RULES</span>
+                        <h2>
+Three ways to find<br><em>your somewhere.</em>
+                        </h2>
+                    </div>
+                    <p>
+Start with a place, a feeling, or leave the whole journey to us. Roamly shapes the search around you.
+                    </p>
+                </div>
+                <div class="section-head">
+                    <div>
+                        <div class="eyebrow">
+LET'S PLAN SOMETHING GOOD
+                        </div>
+                        <h2>
+Where would you like to begin?
+                        </h2>
+                        <p>
+Choose a planning style. Your follow-up questions will adapt as you answer.
+                        </p>
+                    </div>
+<span class="step">01 <small>/ 02</small></span>
+                </div>
+
+                <div class="mode-grid" role="tablist">
+<button class="mode-card active" data-mode="destination_to_stay"><span class="mode-icon">⌖</span><small>01</small><strong>I know my destination</strong>
+                    <p>
+Find stays that fit the place and your preferences.
+                    </p>
+</button><button class="mode-card" data-mode="stay_to_destination"><span class="mode-icon">⌂</span><small>02</small><strong>Help me choose a place</strong>
+                    <p>
+Start with the kind of stay you want, then discover destinations.
+                    </p>
+</button><button class="mode-card" data-mode="complete_trip"><span class="mode-icon">✧</span><small>03</small><strong>Plan the whole trip</strong>
+                    <p>
+Get destination ideas and matching stays together.
+                    </p>
+</button>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-head">
+                        <div>
+<label class="eyebrow">YOUR TRIP PREFERENCES</label>
+                            <h3 id="form-title">
+First, choose your destination
+                            </h3>
+                        </div>
+<span class="required-note"><b>*</b> Required where shown</span>
+                    </div>
+
+                    <form id="recommend-form">
+                        <div class="form-grid">
+                            <div class="field" id="destination-field">
+<label for="city-input">Destination <b>*</b></label>
+                                <div class="input-wrap">
+<span>⌖</span><input id="city-input" placeholder="Search a city, e.g. Ujjain" autocomplete="off"><span class="chevron">⌄</span>
+                                </div>
+                                <div id="destination-suggestions" class="suggestions hidden">
+                                </div>
+<small>Choose a destination from the suggestions.</small>
+                            </div>
+
+                            <div class="field">
+<label for="property-type">Type of stay</label>
+                                <div class="select-wrap">
+<select id="property-type"><option value="">Any type of stay</option><option value="hotel">Hotel</option><option value="resort">Resort</option><option value="guest house">Guest house</option><option value="homestay">Homestay</option><option value="hostel">Hostel</option><option value="apartment">Apartment</option><option value="villa">Villa</option></select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="followups" class="followups hidden">
+                            <h4>
+A little more about this trip
+                            </h4>
+                            <div id="followup-fields" class="followup-grid">
+                            </div>
+                            <p id="context-note" class="context-note">
+                            </p>
+                        </div>
+
+                        <div class="prefs">
+                            <div class="prefs-head">
+                                <div>
+<label>Your must-haves & nice-to-haves</label><small>Choose as many as you like.</small>
+                                </div>
+<span>OPTIONAL</span>
+                            </div>
+                            <div class="pref-grid">
+<label><input type="checkbox" value="mountain view"><i></i>⛰ &nbsp; Mountain views</label><label><input type="checkbox" value="wifi"><i></i>⌁ &nbsp; Wi-Fi</label><label><input type="checkbox" value="parking"><i></i>▣ &nbsp; Parking</label><label><input type="checkbox" value="restaurant"><i></i>♨ &nbsp; Restaurant</label><label><input type="checkbox" value="swimming pool"><i></i>◉ &nbsp; Swimming pool</label><label><input type="checkbox" value="air conditioning"><i></i>❄ &nbsp; Air conditioning</label><label><input type="checkbox" value="family friendly"><i></i>♡ &nbsp; Family friendly</label><label><input type="checkbox" value="nature"><i></i>✿ &nbsp; Nature & outdoors</label>
+                            </div>
+                        </div>
+
+                        <div class="form-foot">
+                            <p>
+✦ Recommendations use your answers, available property details and mapped nearby places.
+                            </p>
+<button id="submit-button" type="submit"><span>Find my recommendations</span><b>→</b></button>
+                        </div>
+                        <div id="form-error" class="error hidden" role="alert">
+                        </div>
+                    </form>
+
+                    <div class="osm-tools">
+<button type="button" id="import-osm">Refresh OpenStreetMap data for this city</button><small>Imports cached city POIs and mapped accommodation records. Only run when needed.</small>
+                    </div>
+                </div>
+            </section>
+
+            <section class="results hidden" id="results-section">
+                <div class="results-head">
+                    <div>
+                        <div class="eyebrow">
+YOUR MATCHES
+                        </div>
+                        <h2 id="results-title">
+Recommendations for you
+                        </h2>
+                        <p id="results-subtitle">
+                        </p>
+                    </div>
+<button id="edit-search" class="edit">↶ &nbsp; Edit preferences</button>
+                </div>
+                <div id="results-container" class="results-grid">
+                </div>
+                <div id="map-wrap" class="map-wrap hidden">
+                    <h3>
+Stays and nearby places
+                    </h3>
+                    <div id="results-map" class="map">
+                    </div>
+                    <div class="map-credit">
+Map data © OpenStreetMap contributors. Distances shown are straight-line estimates, not walking or driving routes.
+                    </div>
+                </div>
+                <section class="refine-panel" id="refine-panel" aria-labelledby="refine-title">
+                    <div class="refine-copy">
+                        <div class="eyebrow">
+TUNE YOUR RESULTS
+                        </div>
+                        <h3 id="refine-title">
+Want a different set of recommendations?
+                        </h3>
+                        <p>
+Change one or more trip details. Roamly will keep your other answers and generate a fresh set.
+                        </p>
+                    </div>
+                    <div id="refine-fields" class="refine-grid">
+                    </div>
+                    <div class="refine-actions">
+<span id="refine-status" aria-live="polite">Your current answers are retained unless you change them.</span><button type="button" id="regenerate-button">Generate new recommendations <b>→</b></button>
+                    </div>
+                </section>
+                <p class="data-note">
+The original accommodation sample is historical (2016). OSM records are community-maintained and coverage varies. Property-specific photographs are shown only when a verified image URL is available. Otherwise, cards use clearly labelled AI-generated illustrative images, not photographs of the listed property. These recommendations do not represent live prices, room availability or confirmed bookings. Verify details with the property before booking.
+                </p>
+            </section>
+
+            <section class="travel-story" id="experience">
+                <div class="story-image">
+<img src="/static/images/fallback/rishikesh/rishikesh_1.webp" alt="A peaceful riverside travel scene"><span>THE ROAMLY APPROACH · 01</span>
+                </div>
+                <div class="story-copy">
+                    <div class="eyebrow">
+MORE THAN A SEARCH
+                    </div>
+                    <h2>
+Not just where to go.<br><em>How you want to feel.</em>
+                    </h2>
+                    <p>
+Every traveller has a different version of a perfect trip. Tell us what matters, and Roamly brings destinations and stays closer to your kind of journey.
+                    </p>
+                    <div class="story-points">
+<span><b>01</b> Your pace, your priorities</span><span><b>02</b> Stays that fit the story</span><span><b>03</b> A clearer way to choose</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="stay-showcase">
+                <div class="stay-showcase-copy">
+                    <div class="eyebrow">
+THE PLACE YOU COME BACK TO
+                    </div>
+                    <h2>
+Find a stay that<br><em>feels right.</em>
+                    </h2>
+                    <p>
+From a tucked-away homestay to a hillside escape, compare options through the details that matter to you.
+                    </p>
+<a href="#planner" class="text-link">Find your stay <b>↗</b></a>
+                </div>
+                <div class="stay-showcase-image">
+<img src="/static/images/indian_hotel_room.webp" alt="A welcoming hotel room">
+                    <div class="image-caption">
+<span>STAY A LITTLE LONGER</span><b>Make room for the moment.</b>
+                    </div>
+                </div>
+            </section>
+
+            <section class="how premium-how" id="how">
+                <div class="eyebrow">
+A LITTLE CLARITY GOES A LONG WAY
+                </div>
+                <h2>
+Good trips start with<br><span>the right kind of match.</span>
+                </h2>
+                <div class="how-grid">
+                    <article>
+<b>01</b>
+                        <h3>
+Tell us what matters
+                        </h3>
+                        <p>
+Choose a destination or begin with the kind of stay you want.
+                        </p>
+                    </article>
+                    <article>
+<b>02</b>
+                        <h3>
+We find the fit
+                        </h3>
+                        <p>
+Roamly adapts its questions and compares stay features, ratings and proximity to selected places.
+                        </p>
+                    </article>
+                    <article>
+<b>03</b>
+                        <h3>
+Explore your matches
+                        </h3>
+                        <p>
+Review suggestions, inspect the map and verify property details before booking.
+                        </p>
+                    </article>
+                </div>
+            </section>
+
+        </main>
+        <section class="final-invite">
+            <div class="final-invite-photo">
+            </div>
+            <div>
+                <div class="eyebrow">
+YOUR NEXT STORY IS OUT THERE
+                </div>
+                <h2>
+Go where you<br><em>feel most alive.</em>
+                </h2>
+<a class="cinema-cta" href="#planner">Plan your escape <b>↗</b></a>
+            </div>
+        </section>
+        <footer>
+<a class="brand" href="#"><span class="brand-mark">r</span><span>roamly<span class="brand-dot">.</span></span></a><span>Thoughtful matches for your next getaway.</span><span>Built with curiosity ✦</span>
+        </footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script><script src="{{ url_for('static', filename='js/app.js') }}?v=16"></script>
+    </body>
+</html>
