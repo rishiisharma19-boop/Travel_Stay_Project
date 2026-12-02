@@ -4,28 +4,37 @@ Usage: python scripts/import_stays.py data/raw/new_stays.csv
 The importer never overwrites existing stays and preserves unresolved locations.
 """
 from __future__ import annotations
-import argparse, hashlib, re, sqlite3, unicodedata
+import argparse
+import hashlib
+import re
+import sqlite3
+import unicodedata
 from pathlib import Path
+
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 DB = ROOT / "travel_stay.db"
 
 def norm(value):
+    """Normalize text before comparing city and property names."""
     value = unicodedata.normalize("NFKD", str(value or ""))
     value = "".join(c for c in value if not unicodedata.combining(c)).casefold()
     return re.sub(r"[^a-z0-9]+", " ", value).strip()
 
 def val(row, *keys):
+    """Return the first non-empty value found in a CSV row."""
     for key in keys:
         if key in row and pd.notna(row[key]) and str(row[key]).strip():
             return row[key]
     return None
 
 def stable_id(city, state, country):
+    """Create a repeatable ID for a destination not yet in the database."""
     return "dest_" + hashlib.sha1(f"{norm(city)}|{norm(state)}|{norm(country)}".encode()).hexdigest()[:16]
 
 def main():
+    """Read a CSV and safely add new stays to the existing database."""
     parser = argparse.ArgumentParser()
     parser.add_argument("csv")
     args = parser.parse_args()
