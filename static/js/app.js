@@ -623,18 +623,104 @@ function renderMap(stays,target){const valid=stays.filter(s=>num(s.latitude)!==n
 function hideMap(){ $('map-wrap').classList.add('hidden');
     if(state.map){state.map.remove();
       state.map=null}}
-function formatPropertyType(value){const raw=String(value??'').trim();
-    if(!raw)return 'Accommodation';
-    if(/^\d+$/.test(raw))return `Property type #${raw}`;
-    const key=raw.toLowerCase().replace(/[ _-]+/g,' ');
-    const labels={'guest house':'Guest House','bed and breakfast':'Bed & Breakfast','holiday home':'Holiday Home','camping':'Camping'};
-    return labels[key]||raw.replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase())}
-function num(v){if(v===null||v===undefined||v==='')return null;
-    const n=Number(v);
-    return Number.isFinite(n)?n:null}function titleCase(s){return String(s).replace(/\b\w/g,c=>c.toUpperCase())}function truncate(s,n){s=String(s);
-    return s.length>n?s.slice(0,n).trim()+'…':s}function safeUrl(v){try{const u=new URL(v);
-      return ['http:','https:'].includes(u.protocol)?u.href:''}catch{return ''}}function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;
-    ',"'":'&#39;'}[c]))}function attr(s){return esc(s)}function showError(s){errorBox.textContent=s;errorBox.classList.remove('hidden')}function clearError(){errorBox.textContent='';errorBox.classList.add('hidden')}
+// Convert a property type into a label that looks good on a card.
+function formatPropertyType(value) {
+    const rawValue = String(value ?? "").trim();
+
+    if (!rawValue) {
+        return "Accommodation";
+    }
+
+    if (/^\d+$/.test(rawValue)) {
+        return "Property type #" + rawValue;
+    }
+
+    const key = rawValue.toLowerCase().replace(/[ _-]+/g, " ");
+
+    const knownLabels = {
+        "guest house": "Guest House",
+        "bed and breakfast": "Bed & Breakfast",
+        "holiday home": "Holiday Home",
+        "camping": "Camping"
+    };
+
+    if (knownLabels[key]) {
+        return knownLabels[key];
+    }
+
+    return rawValue
+        .replace(/[_-]+/g, " ")
+        .replace(/\b\w/g, character => character.toUpperCase());
+}
+
+function num(value) {
+    if (value === null || value === undefined || value === "") {
+        return null;
+    }
+
+    const number = Number(value);
+    return Number.isFinite(number) ? number : null;
+}
+
+function titleCase(value) {
+    return String(value).replace(
+        /\b\w/g,
+        character => character.toUpperCase()
+    );
+}
+
+function truncate(value, maxLength) {
+    const text = String(value);
+
+    if (text.length <= maxLength) {
+        return text;
+    }
+
+    return text.slice(0, maxLength).trim() + "…";
+}
+
+function safeUrl(value) {
+    try {
+        const url = new URL(value);
+
+        if (url.protocol === "http:" || url.protocol === "https:") {
+            return url.href;
+        }
+
+        return "";
+    } catch (error) {
+        return "";
+    }
+}
+
+// Escape database text before inserting it into a card or modal.
+function esc(value) {
+    const text = String(value ?? "");
+
+    const replacements = {
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    };
+
+    return text.replace(/[&<>"']/g, character => replacements[character]);
+}
+
+function attr(value) {
+    return esc(value);
+}
+
+function showError(message) {
+    errorBox.textContent = message;
+    errorBox.classList.remove("hidden");
+}
+
+function clearError() {
+    errorBox.textContent = "";
+    errorBox.classList.add("hidden");
+}
 
 /* V11 editorial interactions: reveal-on-scroll, navbar polish and destination shortcuts. */
 (function roamlyEditorialEnhancements(){
