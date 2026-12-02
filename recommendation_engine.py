@@ -1,9 +1,20 @@
-"""Roamly recommendation engine with explainable weighted-fit scoring."""
+"""Recommendation engine for ranking stays and destinations in Roamly.
+
+The score uses a weighted average of the information available for each stay.
+Missing fields are left out of the calculation instead of being treated as zero.
+"""
+
 from __future__ import annotations
-import math, re, sqlite3, unicodedata, os
+
+import math
+import os
+import re
+import sqlite3
+import unicodedata
 from pathlib import Path
-import pandas as pd
+
 import numpy as np
+import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
@@ -19,11 +30,13 @@ AMENITY_COLUMNS = {
 WEIGHTS = {"location":30, "preference":25, "property_type":15, "rating":15, "amenities":10, "review_confidence":5}
 
 def norm(value):
+    """Make text easier to compare by removing accents and punctuation."""
     value = unicodedata.normalize("NFKD", str(value or ""))
     value = "".join(c for c in value if not unicodedata.combining(c)).casefold()
     return re.sub(r"[^a-z0-9]+", " ", value).strip()
 
 def haversine_km(lat1, lon1, lat2, lon2):
+    """Return the straight-line distance between two coordinates in km."""
     if any(pd.isna(x) for x in (lat1, lon1, lat2, lon2)): return None
     r = 6371.0088
     p1, p2 = math.radians(float(lat1)), math.radians(float(lat2))
@@ -32,6 +45,8 @@ def haversine_km(lat1, lon1, lat2, lon2):
     return 2*r*math.asin(math.sqrt(a))
 
 class TravelRecommendationEngine:
+    """Load stay data and rank possible matches for a traveller."""
+
     def __init__(self, db_path=DB_PATH):
         self.db_path = Path(db_path)
         self.semantic_model = None
@@ -40,6 +55,7 @@ class TravelRecommendationEngine:
         self.reload()
 
     def reload(self):
+        """Read the database and prepare the text model used for matching."""
         self.semantic_model = None
         self.semantic_error = None
         self._semantic_embeddings = None
@@ -62,6 +78,7 @@ class TravelRecommendationEngine:
         self._state_norm = self.stays.get("state", pd.Series("", index=self.stays.index)).fillna("").map(norm)
 
     def _dedupe(self, df):
+        """Remove duplicate records while keeping the strongest property row."""
         if df.empty: return df
         d=df.copy()
         # Prefer stable source identity. Name+city alone can merge distinct hotels.
@@ -127,6 +144,7 @@ class TravelRecommendationEngine:
             return None
 
     def _score(self, df, query, preferences, property_type, target=None, radius_km=1, include_breakdown=True):
+        """Calculate the weighted fit score and its explanation for each row."""
         """Vectorized weighted-fit score over a precomputed TF-IDF corpus slice."""
         if df.empty:
             return df
@@ -231,6 +249,7 @@ class TravelRecommendationEngine:
         return d.sort_values("recommendation_score", ascending=False)
 
     def recommend_stays(self, city, property_type=None, preferences=None, purpose=None, attraction=None, radius_km=1, limit=10, travel_context=None):
+        """Return the best matching stays for one selected destination."""
         city_key = norm(city)
         # Curated destination aliases bridge familiar display names to the source catalogue.
         # The historical source spells Kochi as "Cochin"; keep the UI name modern and readable.
