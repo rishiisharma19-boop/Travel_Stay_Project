@@ -1,1 +1,163 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Roamly | Your matches</title><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="{{ url_for('static',filename='css/style.css') }}?v=15"></head><body class="journey-page"><header class="topbar"><a class="brand" href="/"><span class="brand-mark">r</span><span>roamly<span class="brand-dot">.</span></span></a><nav><a href="/">Planner</a></nav><div class="account-actions"><button class="theme-toggle" id="journey-theme" type="button">☾ Theme</button><span class="welcome-user">Welcome, {{ current_user }}</span><form method="post" action="/logout"><button class="account-link" type="submit">Log out</button></form></div></header><main class="journey-main"><div class="results-cinema-strip"><span>ROAMLY / YOUR JOURNEY, CURATED</span><b>DISCOVER · DECIDE · GO</b></div><div class="journey-intro"><span class="eyebrow">CURATED AROUND YOUR ANSWERS</span><h1>Your next chapter <em>starts here.</em></h1><p id="journey-subtitle">Your recommendations are ready.</p><a class="journey-back" href="/">← Adjust your preferences</a><span class="results-note">A shortlist shaped around what matters to you.</span></div><div id="journey-results" class="journey-grid"></div><div id="journey-empty" class="journey-empty" hidden>No saved results found. Return to the planner and create a new recommendation.</div><p class="journey-disclaimer">Recommendations are based on the available dataset. Confirm current prices, availability and property details with the provider before booking.</p></main><script src="{{ url_for('static',filename='js/results.js') }}?v=15"></script><script src="{{ url_for('static',filename='js/journey-theme.js') }}"></script></body></html>
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Roamly | Your matches</title>
+
+    <!-- Google fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap"
+        rel="stylesheet">
+
+    <!-- Main CSS file -->
+    <link rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}?v=15">
+
+</head>
+
+
+<body class="journey-page">
+
+
+    <!-- ================= HEADER ================= -->
+
+    <header class="topbar">
+
+        <!-- Roamly logo -->
+        <a class="brand" href="/">
+
+            <span class="brand-mark">r</span>
+
+            <span>
+                roamly<span class="brand-dot">.</span>
+            </span>
+
+        </a>
+
+
+        <!-- Link to return to the trip planner -->
+        <nav>
+            <a href="/">Planner</a>
+        </nav>
+
+
+        <!-- User account options -->
+        <div class="account-actions">
+
+            <!-- Dark and light theme button -->
+            <button class="theme-toggle" id="journey-theme" type="button">
+                ☾ Theme
+            </button>
+
+
+            <!-- Display logged-in user's name -->
+            <span class="welcome-user">
+                Welcome, {{ current_user }}
+            </span>
+
+
+            <!-- Logout form -->
+            <form method="post" action="/logout">
+
+                <button class="account-link" type="submit">
+                    Log out
+                </button>
+
+            </form>
+
+        </div>
+
+    </header>
+
+
+    <!-- ================= RECOMMENDATION RESULTS ================= -->
+
+    <main class="journey-main">
+
+
+        <!-- Top heading strip -->
+        <div class="results-cinema-strip">
+
+            <span>
+                ROAMLY / YOUR JOURNEY, CURATED
+            </span>
+
+            <b>
+                DISCOVER · DECIDE · GO
+            </b>
+
+        </div>
+
+
+        <!-- Introduction section -->
+        <div class="journey-intro">
+
+            <span class="eyebrow">
+                CURATED AROUND YOUR ANSWERS
+            </span>
+
+            <h1>
+                Your next chapter <em>starts here.</em>
+            </h1>
+
+            <!-- JavaScript updates this text according to the results -->
+            <p id="journey-subtitle">
+                Your recommendations are ready.
+            </p>
+
+
+            <!-- Back button to change trip preferences -->
+            <a class="journey-back" href="/">
+                ← Adjust your preferences
+            </a>
+
+
+            <span class="results-note">
+                A shortlist shaped around what matters to you.
+            </span>
+
+        </div>
+
+
+        <!-- JavaScript displays recommended destinations and stays here -->
+        <div id="journey-results" class="journey-grid">
+        </div>
+
+
+        <!-- Message shown when there are no saved recommendations -->
+        <div id="journey-empty" class="journey-empty" hidden>
+
+            No saved results found.
+            Return to the planner and create a new recommendation.
+
+        </div>
+
+
+        <!-- Information about recommendations -->
+        <p class="journey-disclaimer">
+
+            Recommendations are based on the available dataset.
+            Confirm current prices, availability and property details
+            with the provider before booking.
+
+        </p>
+
+    </main>
+
+
+    <!-- ================= JAVASCRIPT FILES ================= -->
+
+    <!-- Handles recommendation result cards -->
+    <script src="{{ url_for('static', filename='js/results.js') }}?v=15">
+    </script>
+
+
+    <!-- Handles light and dark theme -->
+    <script src="{{ url_for('static', filename='js/journey-theme.js') }}">
+    </script>
+
+</body>
+</html>
