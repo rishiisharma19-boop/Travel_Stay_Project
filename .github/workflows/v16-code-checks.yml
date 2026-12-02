@@ -1,0 +1,54 @@
+name: Roamly V16 code checks
+
+on:
+  push:
+    branches:
+      - roamly-v16-student-refactor
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  syntax-checks:
+    name: Python and JavaScript syntax
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Check Python files
+        run: |
+          python -m py_compile app.py
+          python -m py_compile recommendation_engine.py
+          python -m py_compile services/osm_service.py
+          python -m py_compile scripts/preprocess.py
+          python -m py_compile scripts/import_stays.py
+          python -m py_compile scripts/repair_database.py
+
+      - name: Check JavaScript files
+        run: |
+          node --check static/js/app.js
+          node --check static/js/results.js
+          node --check static/js/stay-details.js
+          node --check static/js/journey-theme.js
+
+      - name: Check V16 asset references
+        run: |
+          grep -q "css/style.css" templates/index.html
+          grep -q "js/app.js" templates/index.html
+          grep -q "?v=16" templates/index.html
+          grep -q "js/results.js" templates/results.html
+          grep -q "?v=16" templates/results.html
+          grep -q "js/stay-details.js" templates/stay_details.html
+          grep -q "?v=16" templates/stay_details.html

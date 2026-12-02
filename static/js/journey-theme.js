@@ -1,1 +1,33 @@
-(()=>{const root=document.documentElement,key='roamly-theme';let mode=localStorage.getItem(key)||'light';root.dataset.theme=mode;const b=document.getElementById('journey-theme');if(b){const paint=()=>{b.textContent=root.dataset.theme==='dark'?'☀ Light mode':'☾ Dark mode'};paint();b.addEventListener('click',()=>{root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';localStorage.setItem(key,root.dataset.theme);paint()})}})();
+/* Roamly theme control for the results and stay detail pages. */
+
+(() => {
+    "use strict";
+
+    const pageRoot = document.documentElement;
+    const storageKey = "roamly-theme";
+    const themeButton = document.getElementById("journey-theme");
+
+    // Use the visitor's saved theme. Light mode is the default.
+    const savedTheme = localStorage.getItem(storageKey) || "light";
+    pageRoot.dataset.theme = savedTheme;
+
+    if (!themeButton) {
+        return;
+    }
+
+    function updateButtonText() {
+        const isDarkMode = pageRoot.dataset.theme === "dark";
+        themeButton.textContent = isDarkMode ? "☀ Light mode" : "☾ Dark mode";
+    }
+
+    updateButtonText();
+
+    themeButton.addEventListener("click", () => {
+        const isDarkMode = pageRoot.dataset.theme === "dark";
+        const nextTheme = isDarkMode ? "light" : "dark";
+
+        pageRoot.dataset.theme = nextTheme;
+        localStorage.setItem(storageKey, nextTheme);
+        updateButtonText();
+    });
+})();

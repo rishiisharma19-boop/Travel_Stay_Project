@@ -1,0 +1,54 @@
+ROAMLY V16 - STUDENT-FRIENDLY CODE REFACTOR
+
+BASE VERSION
+- V16 is based on the V15 project.
+- The refactor is in a separate branch named roamly-v16-student-refactor.
+- The main branch and the original V15 project are unchanged.
+
+SOURCE FILE UPDATES
+- app.py: grouped the Flask routes into clear sections and expanded validation,
+  database calls and API responses into readable steps.
+- recommendation_engine.py: explained text matching, scoring factors,
+  missing-data handling and destination-context ranking with clearer names.
+- services/osm_service.py: separated OSM requests, caching, parsing and
+  database imports into smaller functions.
+- static/js/app.js: improved statement formatting, expanded the destination
+  question configuration and separated the fallback image mapping.
+- static/js/results.js: made recommendation card rendering and description
+  controls easier to follow.
+- static/js/stay-details.js: made trip, stay and destination detail rendering
+  easier to follow.
+- static/js/journey-theme.js: expanded the theme toggle into simple steps.
+- static/css/style.css: formatted CSS rules and declarations consistently.
+- templates/*.html: improved page layout formatting and expanded the signup
+  form's inline JavaScript.
+- scripts/import_stays.py: separated CSV validation, destination matching,
+  coordinate checks, amenity flags and inserts into helper functions.
+- scripts/repair_database.py: separated backup, schema, ID and mapping work
+  into helper functions.
+- README.md: replaced the outdated V9 overview with the current project guide.
+
+FUNCTIONALITY PRESERVED
+- The three planner modes and their existing API routes.
+- Login, signup and logout response fields.
+- Existing database table names and recommendation result fields.
+- Stay score weights: location 30, preference 25, property type 15,
+  rating 15, amenities 10 and review confidence 5.
+- Missing-data-aware score calculation and destination context weighting.
+- OSM cache behaviour and user-triggered import flow.
+- Existing images, source datasets and SQLite database files.
+
+DATA AND SAFETY NOTES
+- Existing image assets and database contents are retained.
+- The CSV importer still avoids overwriting existing properties.
+- Ambiguous destination mappings remain unresolved instead of being guessed.
+- The database repair script still creates a backup before making changes.
+- Data preprocessing continues to write to a separate preprocessed database.
+
+VALIDATION STATUS
+- A GitHub Actions workflow was added to check Python and JavaScript syntax
+  and verify the V16 asset references.
+- The latest workflow run passed all Python compilation checks, JavaScript
+  syntax checks and V16 asset-reference checks.
+- The Flask application has not been launched in this environment, so
+  browser-level and live recommendation testing are still required.
