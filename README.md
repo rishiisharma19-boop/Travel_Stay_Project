@@ -114,6 +114,8 @@ These are ranking scores, not probabilities of satisfaction.
 - Distances to selected landmarks are straight-line estimates, not driving or walking distances.
 - Fallback accommodation images are illustrative. A property-specific image URL is used only when the data contains one.
 
+The repository does not track the SQLite database file. Before running Roamly, copy your existing V15 `travel_stay.db` into the project root. Keep a backup of that file and do not replace it with an empty database.
+
 Do not delete or rebuild `travel_stay.db` as part of normal startup.
 
 ## Adding accommodation records
