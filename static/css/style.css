@@ -3748,7 +3748,7 @@ body {
 }
 .editorial-head h2 em {
   font-style:normal;
-  color:#10264a;
+  color:#4DAADD;
 }
 .editorial-head>p {
   display:none;
@@ -3822,7 +3822,7 @@ body {
 .section-head h2 {
   font:800 29px Manrope;
   letter-spacing:-.8px;
-  color:#10264a;
+  color:white;
   margin:0 0 5px;
 }
 .section-head p {
@@ -4681,4 +4681,12 @@ consistent result-card sizing and a deeper, higher-contrast dark theme. */
     visibility:visible!important;
     pointer-events:auto!important;
   }
+}
+/* Light mode text colors */
+html[data-theme="light"] .editorial-head h2 em {
+    color: #2879A8;
+}
+
+html[data-theme="light"] .section-head h2 {
+    color: #263B50;
 }
