@@ -1,5 +1,12 @@
+# Main packages used to run the Roamly Flask application.
 Flask>=3.0
+
+# Used to load, clean and work with the accommodation dataset.
 pandas>=2.2
 numpy>=1.26
+
+# Used for TF-IDF text matching and cosine similarity.
 scikit-learn>=1.5
+
+# Used by the OpenStreetMap service to call Nominatim and Overpass.
 requests>=2.31
