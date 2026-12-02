@@ -224,7 +224,40 @@ animation:none
 </section>
 </main>
 <script>
-const form=document.getElementById('auth-form'),error=document.getElementById('auth-error');form.addEventListener('submit',async e=>{e.preventDefault();error.hidden=true;const data=Object.fromEntries(new FormData(form).entries());const mode=form.dataset.mode;try{const r=await fetch(mode==='signup'?'/api/signup':'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const result=await r.json();if(!r.ok)throw new Error(result.message||'Could not continue.');location.href=result.redirect||'/';}catch(err){error.textContent=err.message;error.hidden=false;}});
+const authForm = document.getElementById("auth-form");
+const errorMessage = document.getElementById("auth-error");
+
+authForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    errorMessage.hidden = true;
+
+    const formData = new FormData(authForm);
+    const userDetails = Object.fromEntries(formData.entries());
+    const isSignup = authForm.dataset.mode === "signup";
+
+    const endpoint = isSignup ? "/api/signup" : "/api/login";
+
+    try {
+        const response = await fetch(endpoint, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(userDetails)
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.message || "Could not continue.");
+        }
+
+        window.location.href = result.redirect || "/";
+    } catch (error) {
+        errorMessage.textContent = error.message;
+        errorMessage.hidden = false;
+    }
+});
 </script>
 </body>
 </html>
