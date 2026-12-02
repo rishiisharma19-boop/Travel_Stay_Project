@@ -1,14 +1,20 @@
 """Cached, city-centred OSM import helpers. Public Overpass is used conservatively."""
 from __future__ import annotations
-import json, re, sqlite3, time, hashlib
+import hashlib
+import json
+import re
+import sqlite3
 from pathlib import Path
+
 import requests
 
-ROOT=Path(__file__).resolve().parents[1]
-DB=ROOT/"travel_stay.db"
-CACHE=ROOT/"data"/"osm_cache"
-OVERPASS="https://overpass-api.de/api/interpreter"
-HEADERS={"User-Agent":"RoamlyTravelAssistant/1.0 (educational project; contact: project-maintainer)"}
+ROOT = Path(__file__).resolve().parents[1]
+DB = ROOT / "travel_stay.db"
+CACHE = ROOT / "data" / "osm_cache"
+OVERPASS = "https://overpass-api.de/api/interpreter"
+HEADERS = {
+    "User-Agent": "RoamlyTravelAssistant/1.0 (educational project; contact: project-maintainer)"
+}
 
 CITY_CENTRES={
  "ujjain":(23.1828,75.7772), "varanasi":(25.3176,82.9739), "haridwar":(29.9457,78.1642),
@@ -21,6 +27,7 @@ CITY_CENTRES={
 }
 
 def init_tables(db=DB):
+    """Create the tables used by the nearby-place feature."""
     with sqlite3.connect(db) as c:
         c.execute("""CREATE TABLE IF NOT EXISTS places (
           place_id INTEGER PRIMARY KEY AUTOINCREMENT, osm_type TEXT NOT NULL, osm_id TEXT NOT NULL,
@@ -40,6 +47,7 @@ def init_tables(db=DB):
           FOREIGN KEY(stay_id) REFERENCES stays(stay_id), FOREIGN KEY(place_id) REFERENCES places(place_id))""")
 
 def get_city_centre(city):
+    """Find a city's coordinates and cache them for later requests."""
     key=re.sub(r"[^a-z0-9 ]","",city.casefold()).strip()
     if key in CITY_CENTRES: return CITY_CENTRES[key]
     # One user-triggered lookup, cached permanently. This is not used for autocomplete.
@@ -54,9 +62,17 @@ def get_city_centre(city):
     cached[key]=point; geo_file.write_text(json.dumps(cached),encoding="utf-8")
     return point
 
-def _cache_file(city): return CACHE/(re.sub(r"[^a-z0-9]+","_",city.casefold()).strip("_")+".json")
+def _cache_file(city):
+    """Return the cache file path for a city."""
+    safe_city_name = re.sub(r"[^a-z0-9]+", "_", city.casefold()).strip("_")
+    return CACHE / (safe_city_name + ".json")
 
 def fetch_city_osm(city, radius_m=8000, refresh=False, db=DB):
+    """Fetch nearby places from OSM and add accommodation records to SQLite.
+
+    The downloaded response is cached. Repeated imports use OSM IDs to avoid
+    adding the same place or accommodation more than once.
+    """
     """Fetch a compact POI + accommodation subset around a configured city centre."""
     init_tables(db); CACHE.mkdir(parents=True,exist_ok=True)
     city_key = re.sub(r"[^a-z0-9 ]", "", city.casefold()).strip()
