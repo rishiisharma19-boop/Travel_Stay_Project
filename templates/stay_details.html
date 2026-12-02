@@ -1,29 +1,29 @@
 <!doctype html>
 <html lang="en">
     <head>
-        <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Roamly | Stay details</title><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="{{ url_for('static',filename='css/style.css') }}?v=16">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Roamly | Stay details</title><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="{{ url_for('static',filename='css/style.css') }}?v=16">
     </head>
     <body class="journey-page">
         <header class="topbar">
-            <a class="brand" href="/"><span class="brand-mark">r</span><span>roamly<span class="brand-dot">.</span></span></a>
+<a class="brand" href="/"><span class="brand-mark">r</span><span>roamly<span class="brand-dot">.</span></span></a>
             <nav>
-                <a href="/results">Your matches</a>
+<a href="/results">Your matches</a>
             </nav>
             <div class="account-actions">
-                <button class="theme-toggle" id="journey-theme" type="button">☾ Theme</button><span class="welcome-user">Welcome, {{ current_user }}</span>
+<button class="theme-toggle" id="journey-theme" type="button">☾ Theme</button><span class="welcome-user">Welcome, {{ current_user }}</span>
                 <form method="post" action="/logout">
-                    <button class="account-link">Log out</button>
+<button class="account-link">Log out</button>
                 </form>
             </div>
         </header>
         <main class="stay-detail-main">
             <div class="detail-page-kicker">
-                ROAMLY / THE DETAILS MATTER
+ROAMLY / THE DETAILS MATTER
             </div>
-            <a class="journey-back" href="/results">← Back to your recommendations</a>
+<a class="journey-back" href="/results">← Back to your recommendations</a>
             <div id="stay-detail-content">
             </div>
         </main>
-        <script src="{{ url_for('static',filename='js/stay-details.js') }}?v=16"></script><script src="{{ url_for('static',filename='js/journey-theme.js') }}"></script>
+<script src="{{ url_for('static',filename='js/stay-details.js') }}?v=16"></script><script src="{{ url_for('static',filename='js/journey-theme.js') }}"></script>
     </body>
 </html>
