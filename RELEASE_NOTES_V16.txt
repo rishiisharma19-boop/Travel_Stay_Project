@@ -1,0 +1,41 @@
+ROAMLY V16: STUDENT-FRIENDLY CODE REFACTOR
+
+Purpose
+- Make the handwritten project code easier to read, understand and explain.
+- Keep V15 visible behaviour and the recommendation approach.
+- Keep the existing images, database schema, route names and API response fields.
+
+Updated source files
+- app.py: separated imports, expanded statement-heavy lines, clarified setup comments and retained the existing routes.
+- recommendation_engine.py: clarified module/class/helper documentation and expanded multiple statements without changing the scoring weights or recommendation methods.
+- services/osm_service.py: cleaned imports, constants and helper documentation.
+- static/js/app.js: expanded statement-heavy lines and clarified the main application state.
+- static/js/results.js: rewrote the secondary result-card rendering in a readable function-based structure.
+- static/js/stay-details.js: rewrote the detail page rendering into separate helper functions.
+- static/js/journey-theme.js: rewrote the shared theme button with storage fallback handling.
+- static/css/style.css: formatted CSS rules and declarations onto separate indented lines.
+- templates/*.html: added readable block structure while preserving text nodes and Jinja expressions. Updated changed asset references to V16.
+- scripts/*.py: improved imports and documentation while preserving data-matching safety rules.
+- requirements.txt and START_ROAMLY.bat: added clear comments and readable setup steps.
+- README.md: updated the run instructions, project structure, recommendation explanation and data limitations.
+
+Preserved
+- Destination-to-stay, stay-to-destination and complete-trip modes.
+- Flask route paths and JSON field names.
+- Login and signup flow and password hashing.
+- Weighted recommendation scoring and score explanations.
+- Adaptive questions for Ujjain, Goa, Ooty and other destinations.
+- OpenStreetMap places and accommodation import.
+- V15 description expand/collapse and secondary result details.
+- Existing image folders and fallback image paths.
+- SQLite schema and existing dataset.
+
+Data reminder
+- travel_stay.db is ignored by Git. Keep the existing V15 database in the project root.
+- Do not run scripts/preprocess.py as part of ordinary startup.
+- The accommodation sample is historical (crawl date 2016-09-01), has no reliable nightly price field, and does not provide live availability.
+
+Validation status
+- Source changes have been committed to the separate v16-student-refactor branch.
+- The application has not been launched in a browser in this environment.
+- Python compilation, JavaScript syntax checks and SQLite integrity checks still need to be run before merging.
