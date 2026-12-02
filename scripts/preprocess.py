@@ -8,10 +8,10 @@ written to unmatched_cities.csv. We do not silently fuzzy-assign them.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sqlite3
-import hashlib
 import unicodedata
 from pathlib import Path
 
@@ -23,7 +23,8 @@ RAW = ROOT / "data" / "raw"
 OUT = ROOT / "data" / "processed"
 CSV_PATH = RAW / "booking_com-travel_sample.csv"
 CITIES_PATH = RAW / "cities.json"
-DB_PATH = ROOT / "travel_stay_preprocessed.db"  # Safe output; never overwrite the live app database.
+# This script creates a separate database so the live Roamly database is safe.
+DB_PATH = ROOT / "travel_stay_preprocessed.db"
 
 # Explicit, reviewable aliases only. Extend this dictionary after validating
 # the source records. Keys and values are normalized by normalize_city().
@@ -51,6 +52,7 @@ def normalize_city(value: object) -> str:
 
 
 def clean_text(series: pd.Series) -> pd.Series:
+    """Trim text values and turn empty strings into missing values."""
     return series.astype("string").str.strip().replace({"": pd.NA, "nan": pd.NA})
 
 
