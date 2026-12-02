@@ -78,7 +78,6 @@ def fetch_city_osm(city, radius_m=8000, refresh=False, db=DB):
     The downloaded response is cached. Repeated imports use OSM IDs to avoid
     adding the same place or accommodation more than once.
     """
-    """Fetch a compact POI + accommodation subset around a configured city centre."""
     init_tables(db)
     CACHE.mkdir(parents=True, exist_ok=True)
     city_key = re.sub(r"[^a-z0-9 ]", "", city.casefold()).strip()
