@@ -3,6 +3,7 @@
 Usage: python scripts/import_stays.py data/raw/new_stays.csv
 The importer never overwrites existing stays and preserves unresolved locations.
 """
+
 from __future__ import annotations
 import argparse
 import hashlib
@@ -16,11 +17,13 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 DB = ROOT / "travel_stay.db"
 
+
 def norm(value):
     """Normalize text before comparing city and property names."""
     value = unicodedata.normalize("NFKD", str(value or ""))
     value = "".join(c for c in value if not unicodedata.combining(c)).casefold()
     return re.sub(r"[^a-z0-9]+", " ", value).strip()
+
 
 def val(row, *keys):
     """Return the first non-empty value found in a CSV row."""
@@ -29,9 +32,14 @@ def val(row, *keys):
             return row[key]
     return None
 
+
 def stable_id(city, state, country):
     """Create a repeatable ID for a destination not yet in the database."""
-    return "dest_" + hashlib.sha1(f"{norm(city)}|{norm(state)}|{norm(country)}".encode()).hexdigest()[:16]
+    return (
+        "dest_"
+        + hashlib.sha1(f"{norm(city)}|{norm(state)}|{norm(country)}".encode()).hexdigest()[:16]
+    )
+
 
 def main():
     """Read a CSV and safely add new stays to the existing database."""
@@ -42,7 +50,10 @@ def main():
     if not source.is_absolute():
         source = ROOT / source
     frame = pd.read_csv(source, low_memory=False)
-    if not any(k in frame.columns for k in ("property_name", "name")) or "city" not in frame.columns:
+    if (
+        not any(k in frame.columns for k in ("property_name", "name"))
+        or "city" not in frame.columns
+    ):
         raise SystemExit("CSV needs property_name (or name) and city columns.")
 
     with sqlite3.connect(DB) as con:
@@ -66,7 +77,9 @@ def main():
         ):
             if pid:
                 existing.add(("pid", str(pid).strip()))
-            existing.add(("fallback", norm(name), norm(city), norm(address)[:60] if address else ""))
+            existing.add(
+                ("fallback", norm(name), norm(city), norm(address)[:60] if address else "")
+            )
 
         added = skipped = unmapped = invalid_coords = 0
         for _, record in frame.iterrows():
@@ -79,8 +92,10 @@ def main():
             country = val(row, "country") or "India"
             address = val(row, "address")
             raw_id = val(row, "property_id", "id", "osm_id")
-            key = ("pid", str(raw_id).strip()) if raw_id is not None else (
-                "fallback", norm(name), norm(city), norm(address)[:60] if address else ""
+            key = (
+                ("pid", str(raw_id).strip())
+                if raw_id is not None
+                else ("fallback", norm(name), norm(city), norm(address)[:60] if address else "")
             )
             if key in existing:
                 skipped += 1
@@ -105,7 +120,7 @@ def main():
                     con.execute(
                         """INSERT OR IGNORE INTO destinations(destination_id,city,state,country)
                            VALUES(?,?,?,?)""",
-                        (destination_id, str(city), str(state), str(country))
+                        (destination_id, str(city), str(state), str(country)),
                     )
                     mapping_status = "csv_new_city"
                     by_city_state.setdefault(match_key, set()).add(destination_id)
@@ -124,37 +139,85 @@ def main():
 
             lat, lon = number("latitude", "lat"), number("longitude", "lon", "lng")
             if lat is not None and not -90 <= lat <= 90:
-                lat = None; lon = None; invalid_coords += 1
+                lat = None
+                lon = None
+                invalid_coords += 1
             elif lon is not None and not -180 <= lon <= 180:
-                lat = None; lon = None; invalid_coords += 1
+                lat = None
+                lon = None
+                invalid_coords += 1
             elif (lat is None) != (lon is None):
-                lat = None; lon = None
+                lat = None
+                lon = None
             facilities = val(row, "hotel_facilities", "amenities", "facilities")
             text = str(facilities or "").casefold()
-            flags = [int(bool(re.search(pattern, text))) for pattern in
-                     (r"wi\s*fi", r"parking", r"restaurant", r"pool", r"air conditioning|a/c")]
-            record_key = "import:" + hashlib.sha1(
-                (str(raw_id or "") + "|" + norm(name) + "|" + norm(city) + "|" + norm(address)).encode()
-            ).hexdigest()
-            con.execute("""INSERT OR IGNORE INTO stays(
+            flags = [
+                int(bool(re.search(pattern, text)))
+                for pattern in (
+                    r"wi\s*fi",
+                    r"parking",
+                    r"restaurant",
+                    r"pool",
+                    r"air conditioning|a/c",
+                )
+            ]
+            record_key = (
+                "import:"
+                + hashlib.sha1(
+                    (
+                        str(raw_id or "")
+                        + "|"
+                        + norm(name)
+                        + "|"
+                        + norm(city)
+                        + "|"
+                        + norm(address)
+                    ).encode()
+                ).hexdigest()
+            )
+            con.execute(
+                """INSERT OR IGNORE INTO stays(
                 record_key,property_id,property_name,destination_id,city,state,country,mapping_status,
                 property_type,hotel_brand,hotel_stars,review_rating,review_count,cleanliness_rating,
                 room_type,room_count,hotel_description,hotel_facilities,has_wifi,has_parking,
                 has_restaurant,has_pool,has_air_conditioning,latitude,longitude,address,pageurl,image_url
             ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-            (record_key, str(raw_id) if raw_id is not None else None, str(name), destination_id,
-             str(city), state, str(country), mapping_status, val(row,"property_type","type"),
-             val(row,"hotel_brand","brand"), number("hotel_stars","stars"),
-             number("review_rating","rating"), number("review_count","reviews"),
-             number("cleanliness_rating"), val(row,"room_type"), number("room_count"),
-             val(row,"hotel_description","description"), facilities, *flags, lat, lon,
-             address, val(row,"pageurl","url","website"), val(row,"image_url","image")))
+                (
+                    record_key,
+                    str(raw_id) if raw_id is not None else None,
+                    str(name),
+                    destination_id,
+                    str(city),
+                    state,
+                    str(country),
+                    mapping_status,
+                    val(row, "property_type", "type"),
+                    val(row, "hotel_brand", "brand"),
+                    number("hotel_stars", "stars"),
+                    number("review_rating", "rating"),
+                    number("review_count", "reviews"),
+                    number("cleanliness_rating"),
+                    val(row, "room_type"),
+                    number("room_count"),
+                    val(row, "hotel_description", "description"),
+                    facilities,
+                    *flags,
+                    lat,
+                    lon,
+                    address,
+                    val(row, "pageurl", "url", "website"),
+                    val(row, "image_url", "image"),
+                ),
+            )
             if con.execute("SELECT changes()").fetchone()[0]:
                 added += 1
                 existing.add(key)
         con.commit()
-    print(f"Import complete: {added} added, {skipped} duplicates/invalid rows skipped, "
-          f"{unmapped} unmapped, {invalid_coords} invalid coordinate values ignored.")
+    print(
+        f"Import complete: {added} added, {skipped} duplicates/invalid rows skipped, "
+        f"{unmapped} unmapped, {invalid_coords} invalid coordinate values ignored."
+    )
+
 
 if __name__ == "__main__":
     main()

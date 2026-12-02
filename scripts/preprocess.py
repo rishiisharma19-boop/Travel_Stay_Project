@@ -6,6 +6,7 @@ Run from the project root:
 Unresolved cities are deliberately retained with a NULL destination_id and
 written to unmatched_cities.csv. We do not silently fuzzy-assign them.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -94,7 +95,9 @@ def main() -> None:
 
     # Canonical lookup supports city + state where possible. City-only lookup
     # is accepted only when it resolves to exactly one canonical city.
-    cities = cities.drop_duplicates(subset=["city_normalized", "state_normalized"], keep="first").copy()
+    cities = cities.drop_duplicates(
+        subset=["city_normalized", "state_normalized"], keep="first"
+    ).copy()
     by_city_state: dict[tuple[str, str], list[dict]] = {}
     by_city: dict[str, list[dict]] = {}
     for row in cities.to_dict("records"):
@@ -112,10 +115,25 @@ def main() -> None:
     # Standardized, deliberately compact stay table. Original source columns
     # remain available in the raw CSV and are not overwritten.
     stays = pd.DataFrame()
-    text_cols = ["city", "state", "country", "property_name", "property_type",
-                 "hotel_brand", "hotel_description", "hotel_facilities", "room_type",
-                 "address", "pageurl", "property_id", "uniq_id", "hotel_star_rating",
-                 "site_review_count", "site_review_rating", "site_stay_review_rating"]
+    text_cols = [
+        "city",
+        "state",
+        "country",
+        "property_name",
+        "property_type",
+        "hotel_brand",
+        "hotel_description",
+        "hotel_facilities",
+        "room_type",
+        "address",
+        "pageurl",
+        "property_id",
+        "uniq_id",
+        "hotel_star_rating",
+        "site_review_count",
+        "site_review_rating",
+        "site_stay_review_rating",
+    ]
     for col in text_cols:
         stays[col] = clean_text(raw[col]) if col in raw.columns else pd.NA
 
@@ -154,18 +172,26 @@ def main() -> None:
     # the reference list. This is source-backed locality creation, not fuzzy matching.
     destination_lookup = {}
     for row in cities.to_dict("records"):
-        destination_lookup[(normalize_city(row["name"]), normalize_city(row["state"]), "india")] = str(row["id"])
+        destination_lookup[(normalize_city(row["name"]), normalize_city(row["state"]), "india")] = (
+            str(row["id"])
+        )
     generated_destinations = {}
     for idx, row in stays[stays["destination_id"].isna() & stays["state"].notna()].iterrows():
         city_name, state_name = str(row["city"]), str(row["state"])
-        key = (normalize_city(city_name), normalize_city(state_name), normalize_city(row["country"]))
+        key = (
+            normalize_city(city_name),
+            normalize_city(state_name),
+            normalize_city(row["country"]),
+        )
         did = destination_lookup.get(key)
         if not did:
             did = "dest_" + hashlib.sha1("|".join(key).encode()).hexdigest()[:16]
             destination_lookup[key] = did
             generated_destinations[key] = {
-                "destination_id": did, "city": city_name, "state": state_name,
-                "country": str(row["country"] or "India")
+                "destination_id": did,
+                "city": city_name,
+                "state": state_name,
+                "country": str(row["country"] or "India"),
             }
         stays.at[idx, "destination_id"] = did
         stays.at[idx, "mapping_status"] = "generated_city_state"
@@ -193,12 +219,35 @@ def main() -> None:
     # Persist only the columns used by the MVP, while retaining source URL and
     # descriptive fields for result cards and later feature engineering.
     output_cols = [
-        "record_key", "property_id", "uniq_id", "property_name", "city", "state",
-        "country", "destination_id", "mapping_status", "property_type", "hotel_brand",
-        "hotel_stars", "review_rating", "review_count", "cleanliness_rating",
-        "room_type", "room_count", "hotel_description", "hotel_facilities",
-        "amenities_text", "has_wifi", "has_parking", "has_restaurant", "has_pool",
-        "has_air_conditioning", "latitude", "longitude", "address", "pageurl"
+        "record_key",
+        "property_id",
+        "uniq_id",
+        "property_name",
+        "city",
+        "state",
+        "country",
+        "destination_id",
+        "mapping_status",
+        "property_type",
+        "hotel_brand",
+        "hotel_stars",
+        "review_rating",
+        "review_count",
+        "cleanliness_rating",
+        "room_type",
+        "room_count",
+        "hotel_description",
+        "hotel_facilities",
+        "amenities_text",
+        "has_wifi",
+        "has_parking",
+        "has_restaurant",
+        "has_pool",
+        "has_air_conditioning",
+        "latitude",
+        "longitude",
+        "address",
+        "pageurl",
     ]
     stays[output_cols].to_csv(OUT / "stays_cleaned.csv", index=False)
 
@@ -209,7 +258,7 @@ def main() -> None:
     if generated_destinations:
         destination_output = pd.concat(
             [destination_output, pd.DataFrame(list(generated_destinations.values()))],
-            ignore_index=True
+            ignore_index=True,
         )
     destination_output.to_csv(OUT / "destinations.csv", index=False)
 
@@ -224,7 +273,8 @@ def main() -> None:
     # Unresolved rows remain available for later manual mapping.
     with sqlite3.connect(DB_PATH) as conn:
         conn.execute("PRAGMA foreign_keys = ON")
-        conn.executescript("""
+        conn.executescript(
+            """
             DROP TABLE IF EXISTS stays;
             DROP TABLE IF EXISTS destinations;
             CREATE TABLE destinations (
@@ -267,17 +317,46 @@ def main() -> None:
             CREATE INDEX idx_stays_destination ON stays(destination_id);
             CREATE INDEX idx_stays_city ON stays(city);
             CREATE INDEX idx_stays_rating ON stays(review_rating);
-        """)
+        """
+        )
         destination_output.to_sql("destinations", conn, if_exists="append", index=False)
         db_cols = [
-            "record_key", "property_id", "property_name", "destination_id", "city", "state",
-            "country", "mapping_status", "property_type", "hotel_brand", "hotel_stars",
-            "review_rating", "review_count", "cleanliness_rating", "room_type", "room_count",
-            "hotel_description", "hotel_facilities", "has_wifi", "has_parking", "has_restaurant",
-            "has_pool", "has_air_conditioning", "latitude", "longitude", "address", "pageurl"
+            "record_key",
+            "property_id",
+            "property_name",
+            "destination_id",
+            "city",
+            "state",
+            "country",
+            "mapping_status",
+            "property_type",
+            "hotel_brand",
+            "hotel_stars",
+            "review_rating",
+            "review_count",
+            "cleanliness_rating",
+            "room_type",
+            "room_count",
+            "hotel_description",
+            "hotel_facilities",
+            "has_wifi",
+            "has_parking",
+            "has_restaurant",
+            "has_pool",
+            "has_air_conditioning",
+            "latitude",
+            "longitude",
+            "address",
+            "pageurl",
         ]
         db_stays = stays[db_cols].copy()
-        for col in ["has_wifi", "has_parking", "has_restaurant", "has_pool", "has_air_conditioning"]:
+        for col in [
+            "has_wifi",
+            "has_parking",
+            "has_restaurant",
+            "has_pool",
+            "has_air_conditioning",
+        ]:
             db_stays[col] = db_stays[col].astype(int)
         db_stays.to_sql("stays", conn, if_exists="append", index=False)
 
@@ -293,13 +372,15 @@ def main() -> None:
         "destination_rows": int(len(destination_output)),
         "mapped_stays": int(stays["destination_id"].notna().sum()),
         "unmapped_stays": int(stays["destination_id"].isna().sum()),
-        "mapping_status_counts": {str(k): int(v) for k, v in stays["mapping_status"].value_counts(dropna=False).items()},
+        "mapping_status_counts": {
+            str(k): int(v) for k, v in stays["mapping_status"].value_counts(dropna=False).items()
+        },
         "price_field_available": False,
         "notes": [
             "The supplied property sample has no reliable price-per-night field.",
             "Unresolved city mappings are retained and are not silently fuzzy-matched.",
-            "The dataset crawl_date is 2016-09-01; records are historical sample data, not live inventory."
-        ]
+            "The dataset crawl_date is 2016-09-01; records are historical sample data, not live inventory.",
+        ],
     }
     (OUT / "preprocessing_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))
