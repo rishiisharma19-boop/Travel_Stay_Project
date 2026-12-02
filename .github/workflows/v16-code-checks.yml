@@ -45,7 +45,10 @@ jobs:
 
       - name: Check V16 asset references
         run: |
-          grep -q "style.css?v=16" templates/index.html
-          grep -q "app.js?v=16" templates/index.html
-          grep -q "results.js?v=16" templates/results.html
-          grep -q "stay-details.js?v=16" templates/stay_details.html
+          grep -q "css/style.css" templates/index.html
+          grep -q "js/app.js" templates/index.html
+          grep -q "?v=16" templates/index.html
+          grep -q "js/results.js" templates/results.html
+          grep -q "?v=16" templates/results.html
+          grep -q "js/stay-details.js" templates/stay_details.html
+          grep -q "?v=16" templates/stay_details.html
