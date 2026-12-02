@@ -37,7 +37,8 @@ def norm(value):
 
 def haversine_km(lat1, lon1, lat2, lon2):
     """Return the straight-line distance between two coordinates in km."""
-    if any(pd.isna(x) for x in (lat1, lon1, lat2, lon2)): return None
+    if any(pd.isna(x) for x in (lat1, lon1, lat2, lon2)):
+        return None
     r = 6371.0088
     p1, p2 = math.radians(float(lat1)), math.radians(float(lat2))
     dp, dl = math.radians(float(lat2)-float(lat1)), math.radians(float(lon2)-float(lon1))
@@ -79,7 +80,8 @@ class TravelRecommendationEngine:
 
     def _dedupe(self, df):
         """Remove duplicate records while keeping the strongest property row."""
-        if df.empty: return df
+        if df.empty:
+            return df
         d=df.copy()
         # Prefer stable source identity. Name+city alone can merge distinct hotels.
         prop = d.get("property_id", pd.Series(index=d.index, dtype=object)).fillna("").astype(str).str.strip()
@@ -95,27 +97,35 @@ class TravelRecommendationEngine:
         return d.sort_values("_quality",ascending=False).drop_duplicates("_property_key").drop(columns=["_property_key","_quality"],errors="ignore")
 
     def _target_place(self, city, purpose=None, attraction=None):
-        if self.places.empty: return None
+        """Find a selected landmark or a useful default landmark for a city."""
+        if self.places.empty:
+            return None
         p=self.places[self.places["city"].map(norm)==norm(city)].copy()
-        if p.empty:return None
+        if p.empty:
+            return None
         query=norm(attraction or "")
         if query and query not in {"no specific attraction","no specific area"}:
             exact=p[p["name"].map(norm).str.contains(re.escape(query),na=False)]
-            if not exact.empty:return exact.iloc[0].to_dict()
+            if not exact.empty:
+                return exact.iloc[0].to_dict()
             # match a key phrase in the user's selected attraction
             words=[w for w in query.split() if len(w)>3]
             if words:
                 scored=p["name"].map(lambda n:sum(w in norm(n) for w in words))
-                if scored.max()>0:return p.loc[scored.idxmax()].to_dict()
+                if scored.max()>0:
+                    return p.loc[scored.idxmax()].to_dict()
         if norm(city)=="ujjain":
             temple=p[p["name"].map(norm).str.contains("mahakaleshwar",na=False)]
-            if not temple.empty:return temple.iloc[0].to_dict()
+            if not temple.empty:
+                return temple.iloc[0].to_dict()
         if norm(city)=="goa" and (not attraction or "beach" in norm(attraction)):
             beaches=p[p["category"].map(norm).str.contains("beach",na=False)]
-            if not beaches.empty:return beaches.iloc[0].to_dict()
+            if not beaches.empty:
+                return beaches.iloc[0].to_dict()
         if purpose and norm(purpose) in {"temple darshan","religious visit","pilgrimage","mahakaleshwar darshan","other temple visits"}:
             temple=p[p["category"].map(norm).str.contains("temple|religious|worship",na=False)]
-            if not temple.empty:return temple.iloc[0].to_dict()
+            if not temple.empty:
+                return temple.iloc[0].to_dict()
         return None
 
     def _semantic_similarity(self, query, texts, row_ids=None):
@@ -261,7 +271,8 @@ class TravelRecommendationEngine:
         if city_key == "srinagar" and "state" in d.columns:
             state_norm = d["state"].map(norm)
             d = d[state_norm.isin({"jammu kashmir", "jammu and kashmir"})].copy()
-        if d.empty:return []
+        if d.empty:
+            return []
         effective=list(preferences or [])
         if norm(city) in {"ujjain","goa","varanasi","haridwar","ayodhya","mathura","vrindavan"}:
             effective=[p for p in effective if norm(p) not in {"mountain view","mountain views"}]
@@ -276,10 +287,12 @@ class TravelRecommendationEngine:
             d["distance_km"]=d.apply(lambda r:haversine_km(r.get("latitude"),r.get("longitude"),target.get("latitude"),target.get("longitude")),axis=1)
             radius=max(float(radius_km or 1),0.5)
             inside=d[d["distance_km"].notna() & (d["distance_km"]<=radius)]
-            if not inside.empty:d=inside
+            if not inside.empty:
+                d=inside
             d=d.sort_values(["recommendation_score","distance_km"],ascending=[False,True],na_position="last")
             d.attrs["target_place"]=target
-        else:d=d.sort_values("recommendation_score",ascending=False)
+        else:
+            d=d.sort_values("recommendation_score",ascending=False)
         d=d.head(limit).copy().drop(columns=["_text"],errors="ignore")
         d=d.where(pd.notna(d),None)
         return d.to_dict("records")
