@@ -49,17 +49,22 @@ def init_tables(db=DB):
 def get_city_centre(city):
     """Find a city's coordinates and cache them for later requests."""
     key=re.sub(r"[^a-z0-9 ]","",city.casefold()).strip()
-    if key in CITY_CENTRES: return CITY_CENTRES[key]
+    if key in CITY_CENTRES:
+        return CITY_CENTRES[key]
     # One user-triggered lookup, cached permanently. This is not used for autocomplete.
     CACHE.mkdir(parents=True,exist_ok=True)
     geo_file=CACHE/"geocoded_city_centres.json"
     cached=json.loads(geo_file.read_text(encoding="utf-8")) if geo_file.exists() else {}
-    if key in cached: return tuple(cached[key])
+    if key in cached:
+        return tuple(cached[key])
     response=requests.get("https://nominatim.openstreetmap.org/search",params={"city":city,"country":"India","format":"jsonv2","limit":1},headers=HEADERS,timeout=20)
-    response.raise_for_status(); found=response.json()
-    if not found: raise ValueError(f"Could not find a city centre for {city!r}. Add verified coordinates to CITY_CENTRES.")
+    response.raise_for_status()
+    found = response.json()
+    if not found:
+        raise ValueError(f"Could not find a city centre for {city!r}. Add verified coordinates to CITY_CENTRES.")
     point=(float(found[0]["lat"]),float(found[0]["lon"]))
-    cached[key]=point; geo_file.write_text(json.dumps(cached),encoding="utf-8")
+    cached[key] = point
+    geo_file.write_text(json.dumps(cached), encoding="utf-8")
     return point
 
 def _cache_file(city):
@@ -74,10 +79,13 @@ def fetch_city_osm(city, radius_m=8000, refresh=False, db=DB):
     adding the same place or accommodation more than once.
     """
     """Fetch a compact POI + accommodation subset around a configured city centre."""
-    init_tables(db); CACHE.mkdir(parents=True,exist_ok=True)
+    init_tables(db)
+    CACHE.mkdir(parents=True, exist_ok=True)
     city_key = re.sub(r"[^a-z0-9 ]", "", city.casefold()).strip()
-    if radius_m == 8000 and city_key == "goa": radius_m = 30000
-    if radius_m == 8000 and city_key == "ooty": radius_m = 12000
+    if radius_m == 8000 and city_key == "goa":
+        radius_m = 30000
+    if radius_m == 8000 and city_key == "ooty":
+        radius_m = 12000
     path=_cache_file(city)
     if path.exists() and not refresh:
         payload=json.loads(path.read_text(encoding="utf-8"))
@@ -85,7 +93,8 @@ def fetch_city_osm(city, radius_m=8000, refresh=False, db=DB):
         lat,lon=get_city_centre(city)
         centres=[(lat,lon)]
         # Goa is a state, so cover both North Goa (Panaji) and South Goa (Margao).
-        if city_key == "goa": centres=[(15.4909,73.8278),(15.2832,73.9862)]
+        if city_key == "goa":
+            centres=[(15.4909,73.8278),(15.2832,73.9862)]
         blocks=[]
         for clat,clon in centres:
             blocks.append(f''' node["amenity"="place_of_worship"](around:{radius_m},{clat},{clon});
@@ -103,11 +112,15 @@ def fetch_city_osm(city, radius_m=8000, refresh=False, db=DB):
     rows=[]
     for el in payload.get("elements",[]):
         tags=el.get("tags",{}); name=tags.get("name")
-        if not name: continue
+        if not name:
+            continue
         lat=el.get("lat",(el.get("center") or {}).get("lat")); lon=el.get("lon",(el.get("center") or {}).get("lon"))
-        if lat is None or lon is None: continue
-        if tags.get("amenity")=="place_of_worship": category="temple" if tags.get("religion")=="hindu" else "place of worship"
-        else: category=tags.get("tourism") or tags.get("historic") or tags.get("natural") or tags.get("amenity") or "attraction"
+        if lat is None or lon is None:
+            continue
+        if tags.get("amenity")=="place_of_worship":
+            category="temple" if tags.get("religion")=="hindu" else "place of worship"
+        else:
+            category=tags.get("tourism") or tags.get("historic") or tags.get("natural") or tags.get("amenity") or "attraction"
         rows.append((el.get("type"),str(el.get("id")),name,category,city,None,"India",float(lat),float(lon),json.dumps(tags,ensure_ascii=False)))
     with sqlite3.connect(db) as c:
         c.execute("PRAGMA foreign_keys=ON")
@@ -135,7 +148,8 @@ def fetch_city_osm(city, radius_m=8000, refresh=False, db=DB):
         for typ,oid,name,category,city_name,state,country,lat,lon,tags_json in rows:
             tags=json.loads(tags_json)
             prop_type=tags.get("tourism")
-            if prop_type not in accommodation_types: continue
+            if prop_type not in accommodation_types:
+                continue
             did=destination_id
             locality = tags.get("addr:city") or tags.get("addr:suburb") or tags.get("addr:town") or city
             record_key=f"osm:{typ}:{oid}"
