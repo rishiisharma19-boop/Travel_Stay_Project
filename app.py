@@ -1,16 +1,24 @@
+"""Flask routes and helper functions for the Roamly travel planner."""
+
 from __future__ import annotations
-import json, math, sqlite3, hashlib
-from pathlib import Path
-from flask import Flask, jsonify, render_template, request, redirect, url_for, session, flash
-from recommendation_engine import TravelRecommendationEngine, norm, haversine_km
-from werkzeug.security import generate_password_hash, check_password_hash
+
+import hashlib
+import json
+import math
+import os
 import re
-from services.osm_service import init_tables, fetch_city_osm
+import sqlite3
+from pathlib import Path
+
+from flask import Flask, jsonify, redirect, render_template, request, session, url_for
+from recommendation_engine import TravelRecommendationEngine, norm, haversine_km
+from werkzeug.security import check_password_hash, generate_password_hash
+from services.osm_service import fetch_city_osm, init_tables
 
 ROOT = Path(__file__).resolve().parent
 DB_PATH = ROOT / "travel_stay.db"
 app = Flask(__name__)
-app.secret_key = __import__("os").environ.get(
+app.secret_key = os.environ.get(
     "ROAMLY_SECRET_KEY", "roamly-local-development-key-change-before-deployment"
 )
 app.config["JSON_SORT_KEYS"] = False
