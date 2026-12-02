@@ -48,6 +48,7 @@ DATA AND SAFETY NOTES
 VALIDATION STATUS
 - A GitHub Actions workflow was added to check Python and JavaScript syntax
   and verify the V16 asset references.
-- The workflow has not yet reported a run in the repository.
+- The latest workflow run passed all Python compilation checks, JavaScript
+  syntax checks and V16 asset-reference checks.
 - The Flask application has not been launched in this environment, so
   browser-level and live recommendation testing are still required.
