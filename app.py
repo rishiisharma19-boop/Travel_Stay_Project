@@ -18,7 +18,9 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 # The engine is loaded once during startup and refreshed after OSM imports.
 engine = None
 
-def db(): return sqlite3.connect(DB_PATH)
+def db():
+    """Open a connection to the Roamly SQLite database."""
+    return sqlite3.connect(DB_PATH)
 def seed_popular_destinations():
     """Add searchable destination entries without deleting the user's existing data."""
     seeds = [
@@ -81,12 +83,17 @@ def refresh_engine():
 
 
 def clean(value):
-    if isinstance(value,dict): return {str(k):clean(v) for k,v in value.items()}
-    if isinstance(value,(list,tuple)): return [clean(v) for v in value]
+    """Convert NumPy values and missing numbers into JSON-safe values."""
+    if isinstance(value,dict):
+        return {str(k):clean(v) for k,v in value.items()}
+    if isinstance(value,(list,tuple)):
+        return [clean(v) for v in value]
     if hasattr(value,"item"):
-        try: value=value.item()
+        try:
+            value=value.item()
         except Exception: pass
-    if isinstance(value,float) and (math.isnan(value) or math.isinf(value)): return None
+    if isinstance(value,float) and (math.isnan(value) or math.isinf(value)):
+        return None
     return value
 
 
@@ -122,12 +129,14 @@ def stay_details_page():
 
 @app.get("/signup")
 def signup_page():
-    if session.get("user_id"): return redirect(url_for("home"))
+    if session.get("user_id"):
+        return redirect(url_for("home"))
     return render_template("signup.html", mode="signup")
 
 @app.get("/login")
 def login_page():
-    if session.get("user_id"): return redirect(url_for("home"))
+    if session.get("user_id"):
+        return redirect(url_for("home"))
     return render_template("signup.html", mode="login")
 
 @app.post("/api/signup")
@@ -136,9 +145,12 @@ def signup_api():
     name=str(data.get("name","")).strip()
     email=str(data.get("email","")).strip().lower()
     password=str(data.get("password", ""))
-    if len(name)<2 or len(name)>80: return jsonify({"message":"Enter a name between 2 and 80 characters."}),400
-    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+",email): return jsonify({"message":"Enter a valid email address."}),400
-    if len(password)<8: return jsonify({"message":"Use a password with at least 8 characters."}),400
+    if len(name)<2 or len(name)>80:
+        return jsonify({"message":"Enter a name between 2 and 80 characters."}),400
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+",email):
+        return jsonify({"message":"Enter a valid email address."}),400
+    if len(password)<8:
+        return jsonify({"message":"Use a password with at least 8 characters."}),400
     try:
         with db() as con:
             cur=con.execute("INSERT INTO users(full_name,email,password_hash) VALUES(?,?,?)",(name,email,generate_password_hash(password)))
@@ -154,8 +166,10 @@ def login_api():
     data=request.get_json(silent=True) or {}
     email=str(data.get("email","")).strip().lower()
     password=str(data.get("password", ""))
-    with db() as con: row=con.execute("SELECT user_id,full_name,email,password_hash FROM users WHERE email=?",(email,)).fetchone()
-    if not row or not check_password_hash(row[3],password): return jsonify({"message":"Email or password is incorrect."}),401
+    with db() as con:
+        row=con.execute("SELECT user_id,full_name,email,password_hash FROM users WHERE email=?",(email,)).fetchone()
+    if not row or not check_password_hash(row[3],password):
+        return jsonify({"message":"Email or password is incorrect."}),401
     session.clear()
     session.update({"user_id":row[0],"user_name":row[1],"user_email":row[2]})
     return jsonify({"status":"success","redirect":"/"})
@@ -187,7 +201,8 @@ def destinations():
     found, seen = [], set()
     for r in list(master) + list(stay_cities):
         key = (norm(r[1]), norm(r[2]), norm(r[3]))
-        if key in seen: continue
+        if key in seen:
+            continue
         seen.add(key)
         found.append({"destination_id":r[0],"city":r[1],"state":r[2],"country":r[3]})
     return jsonify(found[:20])
@@ -253,8 +268,10 @@ def questions():
         label="Which temple or pilgrimage site should be nearby?"
     elif norm(purpose) in {"nature and outdoors","nature outdoors"}:
         label="Which nature area, lake or viewpoint should be nearby?"
-    elif norm(purpose)=="business": label="Which business district, venue or station should be nearby?"
-    else: label="Any attraction or area you want to stay near?"
+    elif norm(purpose)=="business":
+        label="Which business district, venue or station should be nearby?"
+    else:
+        label="Any attraction or area you want to stay near?"
     qs.extend([{"id":"attraction","label":label,"type":"text","placeholder":"Start typing a temple, beach, viewpoint or area"},{"id":"radius_km","label":"Preferred distance (km)","type":"select","options":[{"label":"Within 1 km","value":1},{"label":"Within 3 km","value":3},{"label":"Within 5 km","value":5},{"label":"Flexible","value":10}],"default":3},
         {"id":"companions","label":"Who is travelling?","type":"select","options":["Solo","Couple","Family with children","Friends","Group"]},
         {"id":"priority","label":"What matters most in your stay?","type":"select","options":["Closest possible location","Comfort and cleanliness","Family-friendly facilities","Quiet and peaceful area","Best-rated property"]}])
@@ -264,7 +281,8 @@ def questions():
 def search_places():
     city=request.args.get("city","").strip()
     q=request.args.get("q","").strip()
-    if not city or len(q)<2: return jsonify([])
+    if not city or len(q)<2:
+        return jsonify([])
     city_key, query_key = norm(city), norm(q)
     words = [w for w in query_key.split() if w]
     with db() as c:
@@ -282,7 +300,8 @@ def search_places():
 
 @app.post("/api/recommend")
 def recommend():
-    if not session.get("user_id"): return jsonify({"status":"error","message":"Please log in first."}),401
+    if not session.get("user_id"):
+        return jsonify({"status":"error","message":"Please log in first."}),401
     data=request.get_json(silent=True) or {}
     mode=data.get("mode","destination_to_stay")
     city=(data.get("city") or "").strip()
@@ -300,7 +319,8 @@ def recommend():
     if not isinstance(preferences, list):
         return jsonify({"status":"error","message":"Preferences must be a list."}),400
     if mode=="destination_to_stay":
-        if not city: return jsonify({"status":"error","message":"Choose a destination."}),400
+        if not city:
+            return jsonify({"status":"error","message":"Choose a destination."}),400
         results=engine.recommend_stays(city,property_type,preferences,purpose,attraction,radius,10,travel_context)
         target=engine._target_place(city,purpose,attraction)
         return jsonify(clean({"status":"success","mode":mode,"count":len(results),"results":results,"target_place":target,"radius_km":radius if target else None,"message":"Distances are straight-line estimates, not walking or driving routes." if target else None}))
@@ -308,20 +328,24 @@ def recommend():
         results=engine.recommend_destinations(property_type,preferences,purpose,10,travel_context)
     elif mode=="complete_trip":
         results=engine.recommend_complete_trip(property_type,preferences,purpose,5,travel_context)
-    else: return jsonify({"status":"error","message":"Unknown recommendation mode."}),400
+    else:
+        return jsonify({"status":"error","message":"Unknown recommendation mode."}),400
     return jsonify(clean({"status":"success","mode":mode,"count":len(results),"results":results}))
 
 @app.post("/api/osm/import-city")
 def osm_import_city():
-    if not session.get("user_id"): return jsonify({"status":"error","message":"Please log in first."}),401
+    if not session.get("user_id"):
+        return jsonify({"status":"error","message":"Please log in first."}),401
     data=request.get_json(silent=True) or {}
     city=(data.get("city") or "").strip()
-    if not city: return jsonify({"status":"error","message":"City is required."}),400
+    if not city:
+        return jsonify({"status":"error","message":"City is required."}),400
     try:
         result=fetch_city_osm(city, radius_m=int(data.get("radius_m",8000)), refresh=bool(data.get("refresh",False)),db=DB_PATH)
         refresh_engine()
         return jsonify({"status":"success",**result})
-    except Exception as e: return jsonify({"status":"error","message":str(e)}),502
+    except Exception as e:
+        return jsonify({"status":"error","message":str(e)}),502
 
 @app.get("/api/places")
 def places():
