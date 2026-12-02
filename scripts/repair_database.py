@@ -1,21 +1,27 @@
 """Safe Roamly database maintenance. Creates a backup before modifying the DB."""
 from __future__ import annotations
-import hashlib, shutil, sqlite3
+import hashlib
+import re
+import shutil
+import sqlite3
+import unicodedata
 from pathlib import Path
-import unicodedata, re
 
 ROOT = Path(__file__).resolve().parents[1]
 DB = ROOT / "travel_stay.db"
 
 def norm(value):
+    """Normalize location text for safe database matching."""
     value = unicodedata.normalize("NFKD", str(value or ""))
     value = "".join(c for c in value if not unicodedata.combining(c)).casefold()
     return re.sub(r"[^a-z0-9]+", " ", value).strip()
 
 def stable_id(city, state, country):
+    """Build a consistent destination ID from its full location."""
     return "dest_" + hashlib.sha1(f"{norm(city)}|{norm(state)}|{norm(country)}".encode()).hexdigest()[:16]
 
 def main():
+    """Back up the database, then repair only missing destination links."""
     if not DB.exists():
         raise SystemExit(f"Database not found: {DB}")
     backup = DB.with_suffix(".before_repair.db")
@@ -48,7 +54,8 @@ def main():
                 base = stable_id(city, state, country)
                 candidate, suffix = base, 1
                 while con.execute("SELECT 1 FROM destinations WHERE destination_id=?", (candidate,)).fetchone():
-                    candidate = f"{base}_{suffix}"; suffix += 1
+                    candidate = f"{base}_{suffix}"
+                    suffix += 1
                 con.execute(
                     "UPDATE destinations SET destination_id=? WHERE city IS ? AND state IS ? AND country IS ? AND destination_id IS NULL",
                     (candidate, city, state, country),
