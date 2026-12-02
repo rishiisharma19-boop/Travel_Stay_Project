@@ -11,10 +11,12 @@ ROOT=Path(__file__).resolve().parent
 DB_PATH=ROOT/"travel_stay.db"
 app=Flask(__name__)
 app.secret_key=__import__("os").environ.get("ROAMLY_SECRET_KEY", "roamly-local-development-key-change-before-deployment")
-app.config["JSON_SORT_KEYS"]=False
-app.config["SESSION_COOKIE_HTTPONLY"]=True
-app.config["SESSION_COOKIE_SAMESITE"]="Lax"
-engine=None
+app.config["JSON_SORT_KEYS"] = False
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+# The engine is loaded once during startup and refreshed after OSM imports.
+engine = None
 
 def db(): return sqlite3.connect(DB_PATH)
 def seed_popular_destinations():
@@ -45,7 +47,7 @@ def seed_popular_destinations():
         if ooty:
             con.execute("UPDATE stays SET destination_id=? WHERE lower(city)='ooty' AND (destination_id IS NULL OR destination_id='')", (ooty[0],))
 
-def seed_known_places():
+\n\ndef seed_known_places():
     # Curated starter landmarks make attraction autocomplete useful before a user runs an OSM refresh.
     known = [
         ("Manali", "Hidimba Devi Temple", "temple", 32.2433, 77.1892),
@@ -68,11 +70,11 @@ def seed_known_places():
                 (f"{norm(city)}:{norm(name)}", name, category, city,
                  "Himachal Pradesh" if city == "Manali" else "Madhya Pradesh" if city == "Ujjain" else "Tamil Nadu" if city == "Ooty" else "Goa", lat, lon))
 
-def refresh_engine():
+\n\ndef refresh_engine():
     global engine
     engine=TravelRecommendationEngine(DB_PATH)
 
-def clean(value):
+\n\ndef clean(value):
     if isinstance(value,dict): return {str(k):clean(v) for k,v in value.items()}
     if isinstance(value,(list,tuple)): return [clean(v) for v in value]
     if hasattr(value,"item"):
@@ -81,7 +83,7 @@ def clean(value):
     if isinstance(value,float) and (math.isnan(value) or math.isinf(value)): return None
     return value
 
-def initialize_app():
+\n\ndef initialize_app():
     """Run one-time schema/seeding work at startup, never on every HTTP request."""
     global engine
     init_tables(DB_PATH)
@@ -123,7 +125,9 @@ def login_page():
 @app.post("/api/signup")
 def signup_api():
     data=request.get_json(silent=True) or {}
-    name=str(data.get("name","")).strip(); email=str(data.get("email","")).strip().lower(); password=str(data.get("password", ""))
+    name=str(data.get("name","")).strip()
+    email=str(data.get("email","")).strip().lower()
+    password=str(data.get("password", ""))
     if len(name)<2 or len(name)>80: return jsonify({"message":"Enter a name between 2 and 80 characters."}),400
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+",email): return jsonify({"message":"Enter a valid email address."}),400
     if len(password)<8: return jsonify({"message":"Use a password with at least 8 characters."}),400
@@ -133,20 +137,25 @@ def signup_api():
             uid=cur.lastrowid
     except sqlite3.IntegrityError:
         return jsonify({"message":"An account with this email already exists. Please log in."}),409
-    session.clear(); session.update({"user_id":uid,"user_name":name,"user_email":email})
+    session.clear()
+    session.update({"user_id":uid,"user_name":name,"user_email":email})
     return jsonify({"status":"success","redirect":"/"})
 
 @app.post("/api/login")
 def login_api():
-    data=request.get_json(silent=True) or {}; email=str(data.get("email","")).strip().lower(); password=str(data.get("password", ""))
+    data=request.get_json(silent=True) or {}
+    email=str(data.get("email","")).strip().lower()
+    password=str(data.get("password", ""))
     with db() as con: row=con.execute("SELECT user_id,full_name,email,password_hash FROM users WHERE email=?",(email,)).fetchone()
     if not row or not check_password_hash(row[3],password): return jsonify({"message":"Email or password is incorrect."}),401
-    session.clear(); session.update({"user_id":row[0],"user_name":row[1],"user_email":row[2]})
+    session.clear()
+    session.update({"user_id":row[0],"user_name":row[1],"user_email":row[2]})
     return jsonify({"status":"success","redirect":"/"})
 
 @app.post("/logout")
 def logout():
-    session.clear(); return redirect(url_for("login_page"))
+    session.clear()
+    return redirect(url_for("login_page"))
 
 @app.get("/api/health")
 def health():
@@ -177,7 +186,8 @@ def destinations():
 
 @app.get("/api/questions")
 def questions():
-    city=request.args.get("city","").strip(); mode=request.args.get("mode","destination_to_stay")
+    city=request.args.get("city","").strip()
+    mode=request.args.get("mode","destination_to_stay")
     purpose=request.args.get("purpose","").strip()
     c=norm(city)
     if mode == "stay_to_destination":
@@ -244,7 +254,8 @@ def questions():
 
 @app.get("/api/places/search")
 def search_places():
-    city=request.args.get("city","").strip(); q=request.args.get("q","").strip()
+    city=request.args.get("city","").strip()
+    q=request.args.get("q","").strip()
     if not city or len(q)<2: return jsonify([])
     city_key, query_key = norm(city), norm(q)
     words = [w for w in query_key.split() if w]
@@ -295,7 +306,8 @@ def recommend():
 @app.post("/api/osm/import-city")
 def osm_import_city():
     if not session.get("user_id"): return jsonify({"status":"error","message":"Please log in first."}),401
-    data=request.get_json(silent=True) or {}; city=(data.get("city") or "").strip()
+    data=request.get_json(silent=True) or {}
+    city=(data.get("city") or "").strip()
     if not city: return jsonify({"status":"error","message":"City is required."}),400
     try:
         result=fetch_city_osm(city, radius_m=int(data.get("radius_m",8000)), refresh=bool(data.get("refresh",False)),db=DB_PATH)
@@ -312,5 +324,5 @@ def places():
 
 initialize_app()
 
-if __name__=="__main__":
-    app.run(host="127.0.0.1",port=5000,debug=False)
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=5000, debug=False)
