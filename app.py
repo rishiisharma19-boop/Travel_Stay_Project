@@ -47,7 +47,9 @@ def seed_popular_destinations():
         if ooty:
             con.execute("UPDATE stays SET destination_id=? WHERE lower(city)='ooty' AND (destination_id IS NULL OR destination_id='')", (ooty[0],))
 
-\n\ndef seed_known_places():
+
+
+def seed_known_places():
     # Curated starter landmarks make attraction autocomplete useful before a user runs an OSM refresh.
     known = [
         ("Manali", "Hidimba Devi Temple", "temple", 32.2433, 77.1892),
@@ -70,11 +72,15 @@ def seed_popular_destinations():
                 (f"{norm(city)}:{norm(name)}", name, category, city,
                  "Himachal Pradesh" if city == "Manali" else "Madhya Pradesh" if city == "Ujjain" else "Tamil Nadu" if city == "Ooty" else "Goa", lat, lon))
 
-\n\ndef refresh_engine():
+
+
+def refresh_engine():
     global engine
     engine=TravelRecommendationEngine(DB_PATH)
 
-\n\ndef clean(value):
+
+
+def clean(value):
     if isinstance(value,dict): return {str(k):clean(v) for k,v in value.items()}
     if isinstance(value,(list,tuple)): return [clean(v) for v in value]
     if hasattr(value,"item"):
@@ -83,7 +89,9 @@ def seed_popular_destinations():
     if isinstance(value,float) and (math.isnan(value) or math.isinf(value)): return None
     return value
 
-\n\ndef initialize_app():
+
+
+def initialize_app():
     """Run one-time schema/seeding work at startup, never on every HTTP request."""
     global engine
     init_tables(DB_PATH)
